@@ -229,8 +229,8 @@ function Applications() {
       <div className="min-h-screen lg:pl-72">
         <Navbar onMenuClick={() => setSidebarOpen(true)} />
 
-        <main className="mx-auto max-w-7xl px-5 py-8 sm:px-8">
-          <div className="mb-8 flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
+        <main className="page-container">
+          <div className="applications-header mb-8 flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
             <div>
               <h1 className="text-2xl font-semibold tracking-tight text-[#1d1d1f]">
                 Applications
@@ -258,7 +258,7 @@ function Applications() {
             </div>
           )}
 
-          <div className="mb-6 grid gap-4 sm:grid-cols-3">
+          <div className="applications-stats mb-6 grid gap-4 sm:grid-cols-3">
             <StatCard
               label="Total Applications"
               value={applications.length}
@@ -279,8 +279,8 @@ function Applications() {
             />
           </div>
 
-          <div className="rounded-2xl border border-[#e5e5ea] bg-white">
-            <div className="flex flex-col justify-between gap-4 border-b border-[#e5e5ea] p-5 sm:flex-row sm:items-center">
+          <div className="applications-table-section rounded-2xl border border-[#e5e5ea] bg-white">
+            <div className="applications-table-header flex flex-col justify-between gap-4 border-b border-[#e5e5ea] p-5 sm:flex-row sm:items-center">
               <div>
                 <h2 className="font-semibold text-[#1d1d1f]">
                   Registered Applications
@@ -577,7 +577,7 @@ function Applications() {
 
 function StatCard({ label, value, icon: Icon }) {
   return (
-    <div className="rounded-2xl border border-[#e5e5ea] bg-white p-5">
+    <div className="applications-stat-card rounded-2xl border border-[#e5e5ea] bg-white p-5">
       <div className="flex items-center justify-between">
         <p className="text-sm text-[#86868b]">{label}</p>
         <Icon size={19} className="text-[#0071e3]" />

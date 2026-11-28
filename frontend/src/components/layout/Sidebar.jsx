@@ -1,134 +1,136 @@
+import { useEffect, useState } from 'react'
+import { useLocation, useNavigate } from 'react-router-dom'
 import {
   LayoutDashboard,
   Layers,
   Server,
   AlertCircle,
   Settings,
-  ChevronDown,
-  Plus,
-  X,
   Container,
+  X,
+  Plus,
 } from 'lucide-react'
 
-import { useLocation, useNavigate } from 'react-router-dom'
+import { useAuth } from '../../context/AuthContext'
 
 const menuItems = [
-  { name: 'Overview', icon: LayoutDashboard, path: '/' },
-  { name: 'Applications', icon: Layers, path: '/applications' },
-  { name: 'Services', icon: Server, path: '/services' },
-  { name: 'Containers', icon: Container, path: '/containers' },
-  { name: 'Incidents', icon: AlertCircle, path: '/incidents' },
+  { name: 'Overview', path: '/', icon: LayoutDashboard },
+  { name: 'Applications', path: '/applications', icon: Layers },
+  { name: 'Services', path: '/services', icon: Server },
+  { name: 'Containers', path: '/containers', icon: Container },
+  { name: 'Incidents', path: '/incidents', icon: AlertCircle },
 ]
 
-function Sidebar({ isOpen, onClose }) {
+export default function Sidebar() {
+  const [isOpen, setIsOpen] = useState(false)
+
   const location = useLocation()
   const navigate = useNavigate()
+  const { organization } = useAuth()
 
-  const handleNavigation = (path) => {
+  useEffect(() => {
+    const toggle = () => setIsOpen((previous) => !previous)
+    const close = () => setIsOpen(false)
+
+    window.addEventListener('runtimeRCA:toggle-sidebar', toggle)
+    window.addEventListener('runtimeRCA:close-sidebar', close)
+
+    return () => {
+      window.removeEventListener('runtimeRCA:toggle-sidebar', toggle)
+      window.removeEventListener('runtimeRCA:close-sidebar', close)
+    }
+  }, [])
+
+  const navigateTo = (path) => {
     navigate(path)
-    onClose()
+    setIsOpen(false)
   }
 
   return (
     <>
       {isOpen && (
         <div
-          className="fixed inset-0 z-40 bg-black/20 backdrop-blur-sm"
-          onClick={onClose}
+          className="fixed inset-0 z-40 bg-black/60"
+          onClick={() => setIsOpen(false)}
         />
       )}
 
       <aside
-        aria-hidden={!isOpen}
-        inert={!isOpen}
-        className={`fixed left-0 top-0 z-50 flex h-screen w-72 flex-col border-r border-[#e5e5ea] bg-white px-5 py-6 shadow-2xl transition-transform duration-300 ease-out ${
-          isOpen ? 'translate-x-0' : '-translate-x-full'
-        }`}
+        className={`fixed left-0 top-0 z-50 h-screen w-64
+          bg-[#0d121c] border-r border-white/10
+          flex flex-col transition-transform duration-300 ease-in-out
+          ${isOpen ? 'translate-x-0' : '-translate-x-full'}`}
       >
-        <div className="mb-10 flex items-center justify-between">
-          <h1 className="text-[22px] font-semibold tracking-tight text-[#1d1d1f]">
-            Runtime<span className="text-[#0071e3]">RCA</span>
-          </h1>
+        <div className="flex items-center justify-between p-6">
+          <button onClick={() => navigateTo('/')}>
+            <h1 className="text-xl font-bold text-white">
+              Runtime<span className="text-blue-500">RCA</span>
+            </h1>
+          </button>
 
           <button
-            onClick={onClose}
-            className="rounded-lg p-2 text-[#86868b] transition hover:bg-[#f5f5f7]"
+            onClick={() => setIsOpen(false)}
+            className="text-gray-400 hover:text-white"
           >
-            <X size={19} />
+            <X size={20} />
           </button>
         </div>
 
-        <div className="mb-8 rounded-xl border border-[#e5e5ea] p-3">
-          <div className="flex items-center gap-3">
-            <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-[#0071e3] text-sm font-semibold text-white">
-              W
-            </div>
-
-            <div className="min-w-0 flex-1">
-              <p className="text-sm font-medium text-[#1d1d1f]">
-                Workspace
-              </p>
-              <p className="text-xs text-[#86868b]">Free Plan</p>
-            </div>
-
-            <ChevronDown size={15} className="text-[#86868b]" />
-          </div>
-        </div>
-
-        <div>
-          <p className="mb-3 px-3 text-[11px] font-semibold uppercase tracking-wider text-[#a1a1a6]">
-            Workspace
+        <button
+          onClick={() => navigateTo('/settings')}
+          className="mx-4 mb-6 rounded-xl border border-white/10 bg-white/5 p-4 text-left hover:bg-white/10"
+        >
+          <p className="text-xs text-gray-500">WORKSPACE</p>
+          <p className="mt-1 text-sm font-medium text-white truncate">
+            {organization?.name || 'My Workspace'}
           </p>
+          <p className="text-xs text-gray-500 mt-1">
+            Manage workspace
+          </p>
+        </button>
 
-          <nav className="space-y-1">
-            {menuItems.map((item) => {
-              const Icon = item.icon
-              const active = location.pathname === item.path
+        <nav className="px-3 space-y-1 flex-1">
+          {menuItems.map(({ name, path, icon: Icon }) => {
+            const active =
+              location.pathname === path ||
+              (path !== '/' && location.pathname.startsWith(path))
 
-              return (
-                <button
-                  key={item.name}
-                  onClick={() => handleNavigation(item.path)}
-                  className={`flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-sm transition-all ${
+            return (
+              <button
+                key={path}
+                onClick={() => navigateTo(path)}
+                className={`w-full flex items-center gap-3 px-4 py-3 rounded-lg text-sm transition
+                  ${
                     active
-                      ? 'bg-[#f2f2f7] font-medium text-[#1d1d1f]'
-                      : 'text-[#6e6e73] hover:bg-[#f5f5f7] hover:text-[#1d1d1f]'
+                      ? 'bg-blue-600/15 text-blue-400'
+                      : 'text-gray-400 hover:bg-white/5 hover:text-white'
                   }`}
-                >
-                  <Icon size={18} strokeWidth={1.8} />
-                  {item.name}
-                </button>
-              )
-            })}
-          </nav>
-        </div>
+              >
+                <Icon size={18} />
+                {name}
+              </button>
+            )
+          })}
+        </nav>
 
-        <div className="mt-auto space-y-2">
+        <div className="p-3 border-t border-white/10">
           <button
-            onClick={() => handleNavigation('/settings')}
-            className={`flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-sm transition ${
-              location.pathname === '/settings'
-                ? 'bg-[#f2f2f7] font-medium text-[#1d1d1f]'
-                : 'text-[#6e6e73] hover:bg-[#f5f5f7] hover:text-[#1d1d1f]'
-            }`}
+            onClick={() => navigateTo('/applications')}
+            className="w-full flex items-center justify-center gap-2 bg-blue-600 hover:bg-blue-500 text-white rounded-lg py-3 text-sm"
+          >
+            <Plus size={17} />
+            New Application
+          </button>
+
+          <button
+            onClick={() => navigateTo('/settings')}
+            className="w-full flex items-center gap-3 px-4 py-3 mt-2 text-sm text-gray-400 hover:text-white"
           >
             <Settings size={18} />
             Settings
           </button>
-
-          <div className="border-t border-[#e5e5ea] pt-4">
-            <button
-              onClick={() => handleNavigation('/applications')}
-              className="flex w-full items-center justify-center gap-2 rounded-lg bg-[#0071e3] px-4 py-2.5 text-sm font-medium text-white transition hover:bg-[#0077ed]"
-            >
-              <Plus size={17} />
-              New Application
-            </button>
-          </div>
         </div>
       </aside>
     </>
   )
 }
-
-export default Sidebar

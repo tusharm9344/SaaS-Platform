@@ -342,11 +342,11 @@ function Dashboard() {
           </section>
 
           {/* Main dashboard */}
-          <section className="grid grid-cols-1 items-start gap-6 xl:grid-cols-12">
+          <section className="dashboard-panels">
 
             {/* Recent incidents */}
-            <div className="settings-panel min-w-0 overflow-hidden xl:col-span-8">
-              <div className="flex items-center justify-between gap-4 border-b border-[#e5e5ea] px-6 py-5">
+            <div className="dashboard-panel">
+              <div className="dashboard-panel-header flex items-center justify-between gap-4">
                 <div>
                   <h2 className="text-base font-semibold text-[#1d1d1f]">
                     Recent incidents
@@ -481,8 +481,8 @@ function Dashboard() {
             </div>
 
             {/* Infrastructure health */}
-            <div className="settings-panel min-w-0 overflow-hidden xl:col-span-4">
-              <div className="border-b border-[#e5e5ea] px-6 py-5">
+            <div className="dashboard-panel container-health-card">
+              <div className="dashboard-panel-header container-health-header">
                 <h2 className="text-base font-semibold text-[#1d1d1f]">
                   Container health
                 </h2>
@@ -491,28 +491,28 @@ function Dashboard() {
                 </p>
               </div>
 
-              <div className="p-6">
-                <div className="mb-5 rounded-xl bg-[#f5f5f7] p-4">
-                  <div className="flex items-center gap-2">
-                    <span className={`h-2 w-2 rounded-full ${
-                      infrastructure.total > 0 && infrastructure.stopped === 0
-                        ? 'bg-green-500'
-                        : 'bg-orange-500'
-                    }`} />
-                    <p className="text-sm font-semibold text-[#1d1d1f]">
-                      {infrastructure.total === 0
-                        ? 'No containers discovered'
-                        : infrastructure.stopped === 0
-                          ? 'All discovered containers running'
-                          : 'Some containers are inactive'}
-                    </p>
-                  </div>
-
-                  <p className="mt-2 text-xs leading-5 text-[#86868b]">
-                    {infrastructure.running} of {infrastructure.total} discovered containers are currently running.
+              <div className="container-health-warning rounded-xl bg-[#f5f5f7]">
+                <div className="flex items-center gap-2">
+                  <span className={`h-2 w-2 rounded-full ${
+                    infrastructure.total > 0 && infrastructure.stopped === 0
+                      ? 'bg-green-500'
+                      : 'bg-orange-500'
+                  }`} />
+                  <p className="text-sm font-semibold text-[#1d1d1f]">
+                    {infrastructure.total === 0
+                      ? 'No containers discovered'
+                      : infrastructure.stopped === 0
+                        ? 'All discovered containers running'
+                        : 'Some containers are inactive'}
                   </p>
                 </div>
 
+                <p className="mt-2 text-xs leading-5 text-[#86868b]">
+                  {infrastructure.running} of {infrastructure.total} discovered containers are currently running.
+                </p>
+              </div>
+
+              <div className="container-health-metrics">
                 {[
                   {
                     label: 'Running',
@@ -530,12 +530,12 @@ function Dashboard() {
                     : 0
 
                   return (
-                    <div key={item.label} className="mb-5">
+                    <div key={item.label} className="container-health-metric">
                       <div className="mb-2 flex justify-between text-sm">
                         <span className="text-[#6e6e73]">{item.label}</span>
                         <span className="font-semibold text-[#1d1d1f]">{item.count}</span>
                       </div>
-                      <div className="h-1.5 overflow-hidden rounded-full bg-[#f0f0f2]">
+                      <div className="container-health-progress overflow-hidden rounded-full bg-[#f0f0f2]">
                         <div
                           className={`h-full rounded-full ${item.color}`}
                           style={{ width: `${percentage}%` }}
@@ -544,24 +544,24 @@ function Dashboard() {
                     </div>
                   )
                 })}
+              </div>
 
-                <button
-                  onClick={() => navigate('/containers')}
-                  className="mt-4 flex w-full items-center justify-center gap-2 rounded-lg border border-[#e5e5ea] py-2.5 text-sm font-medium text-[#1d1d1f] transition hover:bg-[#f5f5f7]"
-                >
-                  <Container size={15} />
-                  View all containers
-                </button>
+              <button
+                onClick={() => navigate('/containers')}
+                className="container-health-action gap-2 text-sm font-medium text-[#1d1d1f] transition hover:bg-[#f5f5f7]"
+              >
+                <Container size={15} />
+                View all containers
+              </button>
 
-                <div className="mt-6 border-t border-[#e5e5ea] pt-4">
-                  <p className="text-xs text-[#86868b]">Last updated</p>
-                  <p className="mt-1 text-sm font-medium text-[#1d1d1f]">
-                    {lastUpdated ? lastUpdated.toLocaleTimeString() : '—'}
-                  </p>
-                  <p className="mt-1 text-xs text-[#a1a1a6]">
-                    Automatic refresh every 30 seconds
-                  </p>
-                </div>
+              <div className="container-health-footer">
+                <p className="text-xs text-[#86868b]">Last updated</p>
+                <p className="mt-1 text-sm font-medium text-[#1d1d1f]">
+                  {lastUpdated ? lastUpdated.toLocaleTimeString() : '—'}
+                </p>
+                <p className="mt-1 text-xs text-[#a1a1a6]">
+                  Automatic refresh every 30 seconds
+                </p>
               </div>
             </div>
           </section>

@@ -1,24 +1,48 @@
-import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom'
+import {
+  BrowserRouter,
+  Routes,
+  Route,
+  Navigate,
+} from 'react-router-dom'
 
-import Incidents from './pages/Incidents'
+import { AuthProvider } from './context/AuthContext'
+import ProtectedRoute from './components/ProtectedRoute'
+
+import Login from './pages/Login'
+import Register from './pages/Register'
+
 import Dashboard from './pages/Dashboard'
-import IncidentDetail from './pages/IncidentDetail'
-import Containers from './pages/Containers'
 import Applications from './pages/Applications'
+import Services from './pages/Services'
+import Containers from './pages/Containers'
+import Incidents from './pages/Incidents'
+import IncidentDetail from './pages/IncidentDetail'
 import Settings from './pages/Settings'
 
 function App() {
   return (
     <BrowserRouter>
-      <Routes>
-        <Route path="/" element={<Dashboard />} />
-        <Route path="/applications" element={<Applications />} />
-        <Route path="/settings" element={<Settings />} />
-        <Route path="/incidents/:incidentId" element={<IncidentDetail />} />
-        <Route path="/incidents" element={<Incidents />} />
-        <Route path="/containers" element={<Containers />} />
-        <Route path="*" element={<Navigate to="/" replace />} />
-      </Routes>
+      <AuthProvider>
+        <Routes>
+          <Route path="/login" element={<Login />} />
+          <Route path="/register" element={<Register />} />
+
+          <Route element={<ProtectedRoute />}>
+            <Route path="/" element={<Dashboard />} />
+            <Route path="/applications" element={<Applications />} />
+            <Route path="/services" element={<Services />} />
+            <Route path="/containers" element={<Containers />} />
+            <Route path="/incidents" element={<Incidents />} />
+            <Route
+              path="/incidents/:incidentId"
+              element={<IncidentDetail />}
+            />
+            <Route path="/settings" element={<Settings />} />
+          </Route>
+
+          <Route path="*" element={<Navigate to="/" replace />} />
+        </Routes>
+      </AuthProvider>
     </BrowserRouter>
   )
 }

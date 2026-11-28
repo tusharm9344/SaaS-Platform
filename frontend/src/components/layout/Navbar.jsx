@@ -3,20 +3,26 @@ import { useNavigate } from 'react-router-dom'
 import {
   Search,
   Bell,
-  ChevronDown,
   Menu,
   X,
   Command,
   AlertCircle,
   LoaderCircle,
+  User,
+  LogOut,
+  Settings,
 } from 'lucide-react'
 
+import { useAuth } from '../../context/AuthContext'
 import { getIncidents } from '../../services/incidentService'
 
-function Navbar({ onMenuClick }) {
+function Navbar() {
   const navigate = useNavigate()
+  const { user, signOut } = useAuth()
 
   const [searchOpen, setSearchOpen] = useState(false)
+  const [profileOpen, setProfileOpen] = useState(false)
+  const [notificationsOpen, setNotificationsOpen] = useState(false)
   const [query, setQuery] = useState('')
   const [incidents, setIncidents] = useState([])
   const [loading, setLoading] = useState(false)
@@ -38,6 +44,8 @@ function Navbar({ onMenuClick }) {
 
       if (event.key === 'Escape') {
         setSearchOpen(false)
+        setProfileOpen(false)
+        setNotificationsOpen(false)
       }
     }
 
@@ -105,60 +113,122 @@ function Navbar({ onMenuClick }) {
     setQuery('')
   }
 
+  const handleLogout = async () => {
+    try {
+      await signOut()
+    } catch (logoutError) {
+      console.error('Remote logout failed; clearing the local session.', logoutError)
+    } finally {
+      navigate('/login', { replace: true })
+    }
+  }
+
   return (
     <>
-      <header className="sticky top-0 z-30 flex h-16 items-center justify-between border-b border-[#e5e5ea] bg-white/90 px-6 backdrop-blur-xl sm:px-8 lg:px-10">
-
+      <header className="h-16 flex items-center justify-between px-5 border-b border-white/10 bg-[#0d121c]">
         <div className="flex items-center gap-4">
-
           <button
-            onClick={onMenuClick}
-            className="rounded-lg p-2 text-[#6e6e73] transition hover:bg-[#f5f5f7]"
+            onClick={() =>
+              window.dispatchEvent(
+                new Event('runtimeRCA:toggle-sidebar')
+              )
+            }
+            className="text-gray-400 hover:text-white"
             aria-label="Open navigation menu"
           >
             <Menu size={21} />
           </button>
 
-          <div>
-            <p className="text-sm font-semibold tracking-tight text-[#1d1d1f]">
-              Workspace
-            </p>
-            <p className="text-xs text-[#86868b]">
-              Overview
-            </p>
-          </div>
-
+          <span className="text-sm text-gray-300">RuntimeRCA</span>
         </div>
 
-        <div className="flex items-center gap-5">
-
-          {/* Global Search */}
+        <div className="flex items-center gap-4">
           <button
             onClick={() => setSearchOpen(true)}
-            className="hidden items-center gap-2 rounded-lg border border-[#e5e5ea] px-3 py-2 text-sm text-[#86868b] transition hover:border-[#c7c7cc] hover:bg-[#f5f5f7] sm:flex"
+            className="hidden items-center gap-2 rounded-lg border border-white/10 px-3 py-2 text-sm text-gray-400 transition hover:bg-white/5 hover:text-white sm:flex"
+            aria-label="Search incidents"
           >
             <Search size={16} />
             <span>Search</span>
-            <span className="ml-3 rounded border border-[#e5e5ea] bg-[#f5f5f7] px-1.5 py-0.5 text-[10px] font-medium">
+            <span className="ml-3 rounded border border-white/10 bg-white/5 px-1.5 py-0.5 text-[10px] font-medium">
               ⌘ K
             </span>
           </button>
 
-          <button
-            className="rounded-lg p-2 text-[#86868b] transition hover:bg-[#f5f5f7]"
-            aria-label="Notifications"
-          >
-            <Bell size={19} />
-          </button>
+          <div className="relative">
+            <button
+              onClick={() => {
+                setNotificationsOpen(!notificationsOpen)
+                setProfileOpen(false)
+              }}
+              className="text-gray-400 hover:text-white"
+              aria-label="Notifications"
+              aria-expanded={notificationsOpen}
+            >
+              <Bell size={19} />
+            </button>
 
-          <button className="flex items-center gap-2">
-            <div className="flex h-8 w-8 items-center justify-center rounded-full bg-[#e8f1fc] text-xs font-semibold text-[#0071e3]">
-              U
-            </div>
+            {notificationsOpen && (
+              <div className="absolute right-0 top-10 z-50 w-72 rounded-xl border border-white/10 bg-[#111722] p-5 shadow-xl">
+                <p className="font-medium text-white">Notifications</p>
+                <p className="mt-3 text-sm text-gray-500">
+                  You're all caught up. No notifications yet.
+                </p>
+              </div>
+            )}
+          </div>
 
-            <ChevronDown size={15} className="text-[#86868b]" />
-          </button>
+          <div className="relative">
+            <button
+              onClick={() => {
+                setProfileOpen(!profileOpen)
+                setNotificationsOpen(false)
+              }}
+              className="flex items-center gap-2 rounded-lg p-2 hover:bg-white/5"
+              aria-label="Open profile menu"
+              aria-expanded={profileOpen}
+            >
+              <div className="flex h-8 w-8 items-center justify-center rounded-full bg-blue-600/20 text-blue-400">
+                <User size={17} />
+              </div>
 
+              <span className="hidden text-sm text-gray-300 sm:block">
+                {user?.first_name || user?.email || 'Account'}
+              </span>
+            </button>
+
+            {profileOpen && (
+              <div className="absolute right-0 top-12 z-50 w-64 rounded-xl border border-white/10 bg-[#111722] p-3 shadow-xl">
+                <div className="border-b border-white/10 px-3 py-2">
+                  <p className="font-medium text-white">
+                    {user?.first_name || 'User'} {user?.last_name || ''}
+                  </p>
+                  <p className="mt-1 break-all text-xs text-gray-500">
+                    {user?.email}
+                  </p>
+                </div>
+
+                <button
+                  onClick={() => {
+                    navigate('/settings')
+                    setProfileOpen(false)
+                  }}
+                  className="flex w-full items-center gap-3 px-3 py-3 text-sm text-gray-400 hover:text-white"
+                >
+                  <Settings size={16} />
+                  Settings
+                </button>
+
+                <button
+                  onClick={handleLogout}
+                  className="flex w-full items-center gap-3 rounded-lg px-3 py-3 text-sm text-red-400 hover:bg-red-400/10"
+                >
+                  <LogOut size={16} />
+                  Sign out
+                </button>
+              </div>
+            )}
+          </div>
         </div>
       </header>
 
