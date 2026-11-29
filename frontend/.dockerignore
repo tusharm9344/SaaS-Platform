@@ -1,0 +1,20 @@
+# Environment files and secrets
+.env
+.env.*
+**/.env
+**/.env.*
+
+# Installed dependencies and build output
+node_modules
+dist
+
+# Version control and local tooling
+.git
+.gitignore
+.vscode
+.idea
+.DS_Store
+
+# Logs and test artifacts
+npm-debug.log*
+coverage

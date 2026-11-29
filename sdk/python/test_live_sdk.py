@@ -4,13 +4,13 @@ from runtime_rca import RuntimeRCA
 
 rca = RuntimeRCA(
     api_key=os.environ["RCA_API_KEY"],
-    service_name="sdk-integration-test",
+    service_name="test-service",
     environment="development",
-    base_url="http://127.0.0.1:8000",
+    base_url="http://localhost",
 )
 
 try:
-    raise ValueError("Async SDK test: payment processing failed")
+    raise ValueError("RuntimeRCA infrastructure correlation test 2026-11-29-133500")
 
 except Exception as error:
     result = rca.capture_exception(error)

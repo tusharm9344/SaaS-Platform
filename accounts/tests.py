@@ -1,6 +1,6 @@
 from unittest.mock import patch
 
-from django.test import override_settings
+from django.test import TestCase, override_settings
 from django.urls import reverse
 from rest_framework import status
 from rest_framework.authtoken.models import Token
@@ -10,7 +10,57 @@ from accounts.models import User
 from organizations.models import Membership, Organization
 
 
-@override_settings(GOOGLE_CLIENT_ID="test-client-id")
+class CustomUserManagerTests(TestCase):
+    def test_create_user_normalizes_email_and_hashes_password(self):
+        user = User.objects.create_user(
+            email="developer@EXAMPLE.COM",
+            password="strong-password-123",
+        )
+
+        self.assertEqual(user.email, "developer@example.com")
+        self.assertNotEqual(user.password, "strong-password-123")
+        self.assertTrue(user.check_password("strong-password-123"))
+        self.assertFalse(user.is_staff)
+        self.assertFalse(user.is_superuser)
+
+    def test_create_superuser_sets_flags_and_hashes_password(self):
+        user = User.objects.create_superuser(
+            email="admin@EXAMPLE.COM",
+            password="strong-password-123",
+        )
+
+        self.assertEqual(user.email, "admin@example.com")
+        self.assertTrue(user.is_staff)
+        self.assertTrue(user.is_superuser)
+        self.assertTrue(user.check_password("strong-password-123"))
+
+    def test_create_superuser_rejects_non_staff_user(self):
+        with self.assertRaisesMessage(
+            ValueError,
+            "Superuser must have is_staff=True.",
+        ):
+            User.objects.create_superuser(
+                email="not-staff@example.com",
+                password="strong-password-123",
+                is_staff=False,
+            )
+
+    def test_create_superuser_rejects_non_superuser(self):
+        with self.assertRaisesMessage(
+            ValueError,
+            "Superuser must have is_superuser=True.",
+        ):
+            User.objects.create_superuser(
+                email="not-superuser@example.com",
+                password="strong-password-123",
+                is_superuser=False,
+            )
+
+
+@override_settings(
+    GOOGLE_CLIENT_ID="test-client-id",
+    SECURE_SSL_REDIRECT=False,
+)
 class GoogleAuthTests(APITestCase):
     def test_google_auth_url(self):
         self.assertEqual(reverse("google-auth"), "/api/v1/auth/google/")
@@ -36,14 +86,14 @@ class GoogleAuthTests(APITestCase):
         self.assertTrue(Membership.objects.filter(user=user).exists())
 
     def test_password_login_returns_authentication_token(self):
-        user = User(email="password-user@example.com")
+        user = User(email="Case.User@example.com")
         user.set_password("strong-password-123")
         user.save()
 
         response = self.client.post(
             reverse("login"),
             {
-                "email": "PASSWORD-USER@example.com",
+                "email": "case.user@EXAMPLE.COM",
                 "password": "strong-password-123",
             },
             format="json",
@@ -52,6 +102,53 @@ class GoogleAuthTests(APITestCase):
         self.assertEqual(response.status_code, status.HTTP_200_OK)
         self.assertTrue(response.data["token"])
         self.assertEqual(response.data["user"]["id"], str(user.id))
+
+    def test_password_login_rejects_incorrect_password(self):
+        User.objects.create_user(
+            email="password-user@example.com",
+            password="strong-password-123",
+        )
+
+        response = self.client.post(
+            reverse("login"),
+            {
+                "email": "password-user@example.com",
+                "password": "incorrect-password",
+            },
+            format="json",
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_401_UNAUTHORIZED)
+
+    def test_password_login_rejects_unknown_email(self):
+        response = self.client.post(
+            reverse("login"),
+            {
+                "email": "unknown@example.com",
+                "password": "strong-password-123",
+            },
+            format="json",
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_401_UNAUTHORIZED)
+
+    def test_password_login_rejects_inactive_user(self):
+        User.objects.create_user(
+            email="inactive-user@example.com",
+            password="strong-password-123",
+            is_active=False,
+        )
+
+        response = self.client.post(
+            reverse("login"),
+            {
+                "email": "inactive-user@example.com",
+                "password": "strong-password-123",
+            },
+            format="json",
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_401_UNAUTHORIZED)
 
     def test_logout_revokes_token_and_current_user_access(self):
         user = User(email="logout-user@example.com")

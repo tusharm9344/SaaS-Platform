@@ -52,10 +52,10 @@ def get_application_membership(user, application):
 
 
 def can_manage(membership):
-    return membership.role in [
+    return membership.role.casefold() in {
         Membership.Role.OWNER,
         Membership.Role.ADMIN,
-    ]
+    }
 
 
 class ApplicationListCreateView(APIView):

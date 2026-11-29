@@ -113,64 +113,104 @@ class DockerDiscoveryAgent:
                 "memory_percent": None,
             }
 
+    def get_container_image(self, container, attrs):
+        image = None
+        inspection_error = None
+
+        try:
+            image = container.image
+            tags = image.tags
+            if tags:
+                return tags[0]
+        except Exception as exc:
+            inspection_error = exc
+
+        config = attrs.get("Config") or {}
+        image_name = config.get("Image")
+
+        try:
+            image_id = image.id if image is not None else None
+        except Exception as exc:
+            inspection_error = inspection_error or exc
+            image_id = None
+
+        fallback = image_name or image_id or attrs.get("Image")
+
+        if inspection_error:
+            logger.warning(
+                "Could not inspect image metadata for container %s; "
+                "using fallback %s: %s",
+                container.id,
+                fallback or "unknown",
+                inspection_error,
+            )
+        elif not fallback:
+            logger.warning(
+                "Image metadata is unavailable for container %s.",
+                container.id,
+            )
+
+        return fallback or "unknown"
+
+    def _discover_container(self, container):
+        attrs = container.attrs
+        config = attrs.get("Config", {})
+        state = attrs.get("State", {})
+        health = state.get("Health", {})
+        health_status = health.get("Status")
+
+        labels = config.get("Labels") or {}
+
+        service_name = (
+            labels.get("runtime_rca.service")
+            or labels.get("com.docker.compose.service")
+            or container.name
+        )
+
+        environment = (
+            labels.get("runtime_rca.environment")
+            or self.environment
+        )
+
+        metrics = self.get_container_metrics(container)
+
+        return {
+            "container_id": container.id,
+            "name": container.name,
+            "image": self.get_container_image(container, attrs),
+            "status": container.status,
+            "health_status": health_status,
+            "service_name": service_name,
+            "environment": environment,
+            **metrics,
+            "labels": {
+                key: value
+                for key, value in labels.items()
+                if not any(
+                    sensitive in key.lower()
+                    for sensitive in (
+                        "password",
+                        "secret",
+                        "token",
+                        "credential",
+                        "api_key",
+                    )
+                )
+            },
+        }
+
     def discover_containers(self):
         containers = self.docker.containers.list(all=True)
 
         discovered = []
 
         for container in containers:
-            attrs = container.attrs
-            config = attrs.get("Config", {})
-            state = attrs.get("State", {})
-            health = state.get("Health", {})
-            health_status = health.get("Status")
-
-            labels = config.get("Labels") or {}
-
-            service_name = (
-                labels.get("runtime_rca.service")
-                or labels.get("com.docker.compose.service")
-                or container.name
-            )
-
-            environment = (
-                labels.get("runtime_rca.environment")
-                or self.environment
-            )
-
-            metrics = self.get_container_metrics(container)
-
-            image = (
-                attrs.get("Config", {}).get("Image")
-                or container.image.tags[0]
-                if container.image.tags
-                else attrs.get("Config", {}).get("Image", "unknown")
-            )
-
-            discovered.append({
-                "container_id": container.id,
-                "name": container.name,
-                "image": image,
-                "status": container.status,
-                "health_status": health_status,
-                "service_name": service_name,
-                "environment": environment,
-                **metrics,
-                "labels": {
-                    key: value
-                    for key, value in labels.items()
-                    if not any(
-                        sensitive in key.lower()
-                        for sensitive in (
-                            "password",
-                            "secret",
-                            "token",
-                            "credential",
-                            "api_key",
-                        )
-                    )
-                },
-            })
+            try:
+                discovered.append(self._discover_container(container))
+            except Exception:
+                logger.exception(
+                    "Skipping Docker container after a discovery error."
+                )
 
         return discovered
 

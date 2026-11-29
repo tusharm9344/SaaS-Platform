@@ -118,7 +118,7 @@ class LoginView(APIView):
         serializer = LoginSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
 
-        email = serializer.validated_data["email"].strip().lower()
+        email = serializer.validated_data["email"].strip()
         password = serializer.validated_data["password"]
 
         user = authenticate(

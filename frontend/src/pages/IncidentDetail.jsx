@@ -89,6 +89,91 @@ function MetricCard({ label, value, icon: Icon, description }) {
   )
 }
 
+function getEvidenceDetails(item) {
+  if (!item || typeof item !== 'object') return []
+
+  const detailsByType = {
+    error_summary: [
+      ['Event count', item.event_count],
+      ['Incident fingerprint', item.incident_fingerprint],
+      ['Latest error', formatDate(item.latest_error)],
+    ],
+    container_metrics: [
+      ['Container', item.container],
+      ['Container ID', item.container_id],
+      [
+        'CPU peak',
+        item.cpu_peak_percent == null ? null : `${item.cpu_peak_percent}%`,
+      ],
+      [
+        'Memory peak',
+        item.memory_peak_mb == null ? null : `${item.memory_peak_mb} MB`,
+      ],
+      [
+        'Memory utilization',
+        item.memory_peak_percent == null
+          ? null
+          : `${item.memory_peak_percent}%`,
+      ],
+      ['Window start', formatDate(item.window_start)],
+      ['Window end', formatDate(item.window_end)],
+    ],
+    container_log: [
+      ['Timestamp', formatDate(item.timestamp)],
+      ['Container', item.container],
+      ['Service', item.service_name],
+      ['Message', item.message],
+    ],
+    resource_anomaly: [
+      ['Container', item.container],
+      ['Anomaly', item.anomaly],
+      ['Observed value', item.observed_value],
+      ['Threshold', item.threshold],
+    ],
+    collection_error: [
+      ['Source', item.source],
+      ['Message', item.message],
+    ],
+    ai_analysis: [
+      ['Provider', item.provider],
+      ['Model', item.model],
+      ['Status', formatStatus(item.status)],
+    ],
+  }
+
+  return detailsByType[item.type] || [
+    ['Type', item.type],
+    ...Object.entries(item)
+      .filter(([key, value]) => (
+        key !== 'type' &&
+        ['string', 'number', 'boolean'].includes(typeof value)
+      ))
+      .map(([key, value]) => [
+        key.replaceAll('_', ' '),
+        value,
+      ]),
+  ]
+}
+
+function EvidenceItem({ item }) {
+  if (typeof item === 'string') return <>{item}</>
+
+  const details = getEvidenceDetails(item).filter(
+    ([, value]) => value !== null && value !== undefined && value !== '',
+  )
+
+  return (
+    <dl className="grid min-w-0 gap-x-5 gap-y-2 sm:grid-cols-2">
+      {details.map(([label, value]) => (
+        <div key={label} className="min-w-0">
+          <dt className="text-xs font-medium text-[#86868b]">{label}</dt>
+          <dd className="break-words text-sm text-[#515154]">{value}</dd>
+        </div>
+      ))}
+    </dl>
+  )
+}
+
 
 function IncidentDetail() {
   const { incidentId } = useParams()
@@ -494,7 +579,7 @@ function IncidentDetail() {
                             className="mt-1 shrink-0 text-[#34a853]"
                           />
 
-                          {item}
+                          <EvidenceItem item={item} />
                         </li>
 
                       ))}

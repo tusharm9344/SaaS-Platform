@@ -1,0 +1,32 @@
+# Environment files and secrets
+.env
+.env.*
+
+# Version control
+.git
+.gitignore
+
+# Python virtual environments and caches
+.venv
+venv
+env
+__pycache__
+*.py[cod]
+*.pyo
+.pytest_cache
+
+# Local databases and generated data
+*.sqlite3
+*.sqlite3-journal
+db.sqlite3
+media
+staticfiles
+
+# Frontend source and dependencies
+frontend
+node_modules
+
+# Local editor and OS files
+.vscode
+.idea
+.DS_Store

@@ -57,7 +57,7 @@ class AIProviderConfigView(APIView):
             organization_id,
         )
 
-        if membership.role not in [
+        if membership.role.lower() not in [
             Membership.Role.OWNER,
             Membership.Role.ADMIN,
         ]:
@@ -152,7 +152,7 @@ class AIProviderTestView(APIView):
             organization_id=organization_id,
         )
 
-        if membership.role not in [
+        if membership.role.lower() not in [
             Membership.Role.OWNER,
             Membership.Role.ADMIN,
         ]:

@@ -31,7 +31,7 @@ class ApplicationCreationTests(TestCase):
         )
         self.user.set_password("strong-password-123")
         self.user.save()
-        Membership.objects.create(
+        self.membership = Membership.objects.create(
             user=self.user,
             organization=self.organization,
             role=Membership.Role.OWNER,
@@ -61,6 +61,43 @@ class ApplicationCreationTests(TestCase):
                 slug="payment-api",
             ).exists()
         )
+
+    def test_owner_with_uppercase_role_can_create_application(self):
+        self.membership.role = "OWNER"
+        self.membership.save(update_fields=["role"])
+
+        response = self.client.post(
+            "/api/v1/applications/",
+            {
+                "organization_id": str(self.organization.id),
+                "name": "Owner Application",
+            },
+            format="json",
+        )
+
+        self.assertEqual(response.status_code, 201)
+        self.assertTrue(
+            Application.objects.filter(
+                organization=self.organization,
+                slug="owner-application",
+            ).exists()
+        )
+
+    def test_member_cannot_create_application(self):
+        self.membership.role = Membership.Role.MEMBER
+        self.membership.save(update_fields=["role"])
+
+        response = self.client.post(
+            "/api/v1/applications/",
+            {
+                "organization_id": str(self.organization.id),
+                "name": "Member Application",
+            },
+            format="json",
+        )
+
+        self.assertEqual(response.status_code, 403)
+        self.assertFalse(Application.objects.exists())
 
 
 class ServiceDetailAuthorizationTests(TestCase):

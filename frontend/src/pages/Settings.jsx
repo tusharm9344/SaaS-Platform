@@ -90,7 +90,7 @@ function Settings() {
   )
 
   const canManage = ['owner', 'admin'].includes(
-    selectedOrganization?.role
+    selectedOrganization?.role?.toLowerCase()
   )
 
   useEffect(() => {
