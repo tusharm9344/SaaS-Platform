@@ -8,13 +8,13 @@ import {
   Trash2,
   X,
   RefreshCw,
-  Search,
   Activity,
   ShieldCheck,
 } from 'lucide-react'
 
 import Sidebar from '../components/layout/Sidebar'
 import Navbar from '../components/layout/Navbar'
+import SearchField from '../components/ui/SearchField'
 
 import {
   getOrganizations,
@@ -290,18 +290,13 @@ function Applications() {
                 </p>
               </div>
 
-              <div className="relative">
-                <Search
-                  size={16}
-                  className="absolute left-3 top-1/2 -translate-y-1/2 text-[#86868b]"
-                />
-                <input
-                  value={search}
-                  onChange={(e) => setSearch(e.target.value)}
-                  placeholder="Search applications..."
-                  className="w-full rounded-lg border border-[#e5e5ea] py-2 pl-9 pr-3 text-sm outline-none focus:border-[#0071e3] sm:w-64"
-                />
-              </div>
+              <SearchField
+                label="Search applications"
+                value={search}
+                onChange={(event) => setSearch(event.target.value)}
+                placeholder="Search applications..."
+                className="search-field-compact"
+              />
             </div>
 
             {loading ? (

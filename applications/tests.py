@@ -1,4 +1,6 @@
+from django.contrib.auth import get_user_model
 from django.test import TestCase
+from rest_framework.authtoken.models import Token
 from rest_framework.test import APIClient
 
 from applications.models import (
@@ -14,7 +16,157 @@ from applications.services.api_keys import (
     verify_api_key,
     revoke_api_key,
 )
-from organizations.models import Organization
+from organizations.models import Membership, Organization
+
+
+class ApplicationCreationTests(TestCase):
+    def setUp(self):
+        self.client = APIClient()
+        self.organization = Organization.objects.create(
+            name="Application Organization",
+            slug="application-organization",
+        )
+        self.user = get_user_model()(
+            email="application-owner@example.com",
+        )
+        self.user.set_password("strong-password-123")
+        self.user.save()
+        Membership.objects.create(
+            user=self.user,
+            organization=self.organization,
+            role=Membership.Role.OWNER,
+        )
+        token = Token.objects.create(user=self.user)
+        self.client.credentials(
+            HTTP_AUTHORIZATION=f"Token {token.key}"
+        )
+
+    def test_blank_optional_slug_uses_slugified_application_name(self):
+        response = self.client.post(
+            "/api/v1/applications/",
+            {
+                "organization_id": str(self.organization.id),
+                "name": "Payment API",
+                "slug": "",
+                "description": "",
+            },
+            format="json",
+        )
+
+        self.assertEqual(response.status_code, 201)
+        self.assertEqual(response.data["slug"], "payment-api")
+        self.assertTrue(
+            Application.objects.filter(
+                organization=self.organization,
+                slug="payment-api",
+            ).exists()
+        )
+
+
+class ServiceDetailAuthorizationTests(TestCase):
+    def setUp(self):
+        self.client = APIClient()
+        self.organization = Organization.objects.create(
+            name="Service Organization",
+            slug="service-organization",
+        )
+        self.application = Application.objects.create(
+            organization=self.organization,
+            name="Service Application",
+            slug="service-application",
+        )
+        self.service = Service.objects.create(
+            application=self.application,
+            name="Payments",
+            environment="production",
+        )
+        self.url = f"/api/v1/services/{self.service.id}/"
+
+    def authenticate_as(self, role=None):
+        user = get_user_model()(
+            email=f"service-{role or 'external'}@example.com",
+        )
+        user.set_password("strong-password-123")
+        user.save()
+
+        if role:
+            Membership.objects.create(
+                user=user,
+                organization=self.organization,
+                role=role,
+            )
+
+        token = Token.objects.create(user=user)
+        self.client.credentials(
+            HTTP_AUTHORIZATION=f"Token {token.key}"
+        )
+
+    def assert_service_status_can_be_changed(self, role):
+        self.authenticate_as(role)
+
+        for is_active in (False, True):
+            with self.subTest(is_active=is_active):
+                response = self.client.patch(
+                    self.url,
+                    {"is_active": is_active},
+                    format="json",
+                )
+
+                self.assertEqual(response.status_code, 200)
+                self.assertEqual(response.data["is_active"], is_active)
+                self.service.refresh_from_db()
+                self.assertEqual(self.service.is_active, is_active)
+
+    def test_owner_can_activate_and_deactivate_service(self):
+        self.assert_service_status_can_be_changed(Membership.Role.OWNER)
+
+    def test_admin_can_activate_and_deactivate_service(self):
+        self.assert_service_status_can_be_changed(Membership.Role.ADMIN)
+
+    def test_member_cannot_update_service(self):
+        self.authenticate_as(Membership.Role.MEMBER)
+
+        response = self.client.patch(
+            self.url,
+            {"is_active": False},
+            format="json",
+        )
+
+        self.assertEqual(response.status_code, 403)
+        self.assertIn("permission", response.data["error"])
+        self.service.refresh_from_db()
+        self.assertTrue(self.service.is_active)
+
+    def test_user_outside_organization_cannot_access_service(self):
+        self.authenticate_as()
+
+        response = self.client.patch(
+            self.url,
+            {"is_active": False},
+            format="json",
+        )
+
+        self.assertEqual(response.status_code, 404)
+        self.service.refresh_from_db()
+        self.assertTrue(self.service.is_active)
+
+    def test_invalid_is_active_values_return_bad_request(self):
+        self.authenticate_as(Membership.Role.OWNER)
+
+        for data in (
+            {},
+            {"is_active": "false"},
+            {"is_active": 1},
+            {"is_active": None},
+        ):
+            with self.subTest(data=data):
+                response = self.client.patch(
+                    self.url,
+                    data,
+                    format="json",
+                )
+
+                self.assertEqual(response.status_code, 400)
 
 
 class ApplicationAPIKeyTests(TestCase):

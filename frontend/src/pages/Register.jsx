@@ -1,9 +1,11 @@
-import { useState } from 'react'
+import { useCallback, useState } from 'react'
+import { Eye, EyeOff } from 'lucide-react'
 import { Link, Navigate, useNavigate } from 'react-router-dom'
+import GoogleAuthButton from '../components/GoogleAuthButton'
 import { useAuth } from '../context/AuthContext'
 
 export default function Register() {
-  const { signUp, user, loading } = useAuth()
+  const { signUp, signInWithGoogle, user, loading } = useAuth()
   const navigate = useNavigate()
 
   const [form, setForm] = useState({
@@ -12,19 +14,44 @@ export default function Register() {
     email: '',
     password: '',
   })
-
   const [error, setError] = useState('')
   const [submitting, setSubmitting] = useState(false)
+  const [showPassword, setShowPassword] = useState(false)
 
-  if (loading) return null
-  if (user) return <Navigate to="/" replace />
+  const handleGoogleCredential = useCallback(async (credential) => {
+    setSubmitting(true)
+    setError('')
 
-  const update = (e) => {
-    setForm({ ...form, [e.target.name]: e.target.value })
+    try {
+      await signInWithGoogle(credential)
+      navigate('/', { replace: true })
+    } catch (err) {
+      setError(
+        err.response?.data?.detail ||
+        Object.values(err.response?.data || {}).flat().join(' ') ||
+        'Google authentication failed. Please try again.'
+      )
+    } finally {
+      setSubmitting(false)
+    }
+  }, [navigate, signInWithGoogle])
+
+  const handleGoogleError = useCallback((message) => {
+    setError(message)
+  }, [])
+
+  if (loading) {
+    return <div className="auth-loading">Loading RuntimeRCA...</div>
   }
 
-  const handleSubmit = async (e) => {
-    e.preventDefault()
+  if (user) return <Navigate to="/" replace />
+
+  const update = (event) => {
+    setForm({ ...form, [event.target.name]: event.target.value })
+  }
+
+  const handleSubmit = async (event) => {
+    event.preventDefault()
     setError('')
     setSubmitting(true)
 
@@ -44,81 +71,114 @@ export default function Register() {
   }
 
   return (
-    <div className="min-h-screen bg-[#080b12] text-white flex items-center justify-center px-5">
-      <div className="w-full max-w-md">
-        <div className="text-center mb-9">
-          <h1 className="text-3xl font-bold">
-            Runtime<span className="text-blue-500">RCA</span>
-          </h1>
-          <p className="text-gray-400 mt-2">
-            Create your RuntimeRCA workspace.
-          </p>
+    <main className="auth-page">
+      <section className="auth-card auth-card-register" aria-labelledby="register-heading">
+        <div className="auth-brand">RuntimeRCA</div>
+
+        <header className="auth-heading">
+          <h1 id="register-heading">Create your account</h1>
+          <p>Get started with your RuntimeRCA workspace.</p>
+        </header>
+
+        <div className="auth-social">
+          <GoogleAuthButton
+            onCredential={handleGoogleCredential}
+            onError={handleGoogleError}
+          />
         </div>
 
-        <form
-          onSubmit={handleSubmit}
-          className="bg-[#111722] border border-white/10 rounded-2xl p-7 space-y-4"
-        >
-          {error && (
-            <div className="text-sm text-red-400 bg-red-400/10 p-3 rounded-lg">
-              {error}
+        {submitting && (
+          <p className="auth-status" role="status">Creating your account...</p>
+        )}
+
+        {error && (
+          <p className="auth-error" role="alert">{error}</p>
+        )}
+
+        <div className="auth-divider">
+          <span>or continue with email</span>
+        </div>
+
+        <form onSubmit={handleSubmit} className="auth-form">
+          <div className="auth-name-fields">
+            <div className="auth-field">
+              <label htmlFor="register-first-name">First name</label>
+              <input
+                id="register-first-name"
+                name="first_name"
+                autoComplete="given-name"
+                value={form.first_name}
+                onChange={update}
+                placeholder="First name"
+              />
             </div>
-          )}
 
-          <div className="grid grid-cols-2 gap-3">
-            <input
-              name="first_name"
-              value={form.first_name}
-              onChange={update}
-              placeholder="First name"
-              className="bg-[#080b12] border border-white/10 rounded-lg px-3 py-3 outline-none focus:border-blue-500"
-            />
+            <div className="auth-field">
+              <label htmlFor="register-last-name">Last name</label>
+              <input
+                id="register-last-name"
+                name="last_name"
+                autoComplete="family-name"
+                value={form.last_name}
+                onChange={update}
+                placeholder="Last name"
+              />
+            </div>
+          </div>
 
+          <div className="auth-field">
+            <label htmlFor="register-email">Email address</label>
             <input
-              name="last_name"
-              value={form.last_name}
+              id="register-email"
+              type="email"
+              name="email"
+              autoComplete="email"
+              required
+              value={form.email}
               onChange={update}
-              placeholder="Last name"
-              className="bg-[#080b12] border border-white/10 rounded-lg px-3 py-3 outline-none focus:border-blue-500"
+              placeholder="name@example.com"
             />
           </div>
 
-          <input
-            type="email"
-            name="email"
-            required
-            value={form.email}
-            onChange={update}
-            placeholder="Email address"
-            className="w-full bg-[#080b12] border border-white/10 rounded-lg px-4 py-3 outline-none focus:border-blue-500"
-          />
-
-          <input
-            type="password"
-            name="password"
-            required
-            minLength={8}
-            value={form.password}
-            onChange={update}
-            placeholder="Password (minimum 8 characters)"
-            className="w-full bg-[#080b12] border border-white/10 rounded-lg px-4 py-3 outline-none focus:border-blue-500"
-          />
+          <div className="auth-field">
+            <label htmlFor="register-password">Password</label>
+            <div className="auth-password">
+              <input
+                id="register-password"
+                type={showPassword ? 'text' : 'password'}
+                name="password"
+                autoComplete="new-password"
+                required
+                minLength={8}
+                value={form.password}
+                onChange={update}
+                placeholder="At least 8 characters"
+              />
+              <button
+                type="button"
+                className="auth-password-toggle"
+                onClick={() => setShowPassword((visible) => !visible)}
+                aria-label={showPassword ? 'Hide password' : 'Show password'}
+                aria-pressed={showPassword}
+              >
+                {showPassword ? <EyeOff size={18} /> : <Eye size={18} />}
+              </button>
+            </div>
+          </div>
 
           <button
+            type="submit"
             disabled={submitting}
-            className="w-full bg-blue-600 hover:bg-blue-500 disabled:opacity-50 rounded-lg py-3 font-medium"
+            className="auth-primary"
           >
             {submitting ? 'Creating account...' : 'Create account'}
           </button>
-
-          <p className="text-center text-sm text-gray-400">
-            Already have an account?{' '}
-            <Link to="/login" className="text-blue-400">
-              Sign in
-            </Link>
-          </p>
         </form>
-      </div>
-    </div>
+
+        <p className="auth-footer">
+          Already have an account? <Link to="/login">Sign in</Link>
+        </p>
+      </section>
+    </main>
   )
 }

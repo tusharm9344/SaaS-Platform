@@ -3,7 +3,6 @@ import { useNavigate } from 'react-router-dom'
 import {
   AlertTriangle,
   Clock,
-  Search,
   RefreshCw,
   Bug,
   CheckCircle,
@@ -11,6 +10,7 @@ import {
 
 import Sidebar from '../components/layout/Sidebar'
 import Navbar from '../components/layout/Navbar'
+import SearchField from '../components/ui/SearchField'
 import { getIncidents } from '../services/incidentService'
 
 function formatTime(value) {
@@ -163,19 +163,13 @@ function Incidents() {
 
           <section className="settings-panel overflow-hidden">
             <div className="flex flex-col gap-3 border-b border-[#e5e5ea] p-5 sm:flex-row">
-              <div className="relative flex-1">
-                <Search
-                  size={17}
-                  className="absolute left-3 top-1/2 -translate-y-1/2 text-[#a1a1a6]"
-                />
-
-                <input
-                  value={search}
-                  onChange={(e) => setSearch(e.target.value)}
-                  placeholder="Search incidents, services..."
-                  className="w-full rounded-lg border border-[#e5e5ea] bg-white py-2.5 pl-10 pr-4 text-sm outline-none focus:border-[#0071e3]"
-                />
-              </div>
+              <SearchField
+                label="Search incidents and services"
+                value={search}
+                onChange={(event) => setSearch(event.target.value)}
+                placeholder="Search incidents, services..."
+                className="search-field-grow"
+              />
 
               <select
                 value={statusFilter}
@@ -222,7 +216,7 @@ function Incidents() {
                         className="cursor-pointer border-b border-[#f0f0f2] transition hover:bg-[#f5f8fc]"
                       >
                         <td className="px-6 py-4">
-                          <p className="max-w-md truncate text-sm font-medium text-[#1d1d1f]">
+                          <p className="max-w-md break-words text-sm font-medium text-[#1d1d1f]">
                             {incident.title || incident.exception_type || 'Untitled incident'}
                           </p>
 
@@ -256,9 +250,9 @@ function Incidents() {
               </table>
             </div>
 
-            <div className="border-t border-[#f0f0f2] px-6 py-4 text-xs text-[#86868b]">
+            <div className="flex flex-wrap justify-between gap-2 border-t border-[#f0f0f2] px-6 py-4 text-xs text-[#86868b]">
               Showing {filteredIncidents.length} of {incidents.length} incidents
-              <span className="float-right">Auto-refresh: 30 seconds</span>
+              <span>Auto-refresh: 30 seconds</span>
             </div>
           </section>
         </div>

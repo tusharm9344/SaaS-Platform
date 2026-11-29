@@ -120,7 +120,9 @@ class ApplicationListCreateView(APIView):
                 status=status.HTTP_400_BAD_REQUEST,
             )
 
-        serializer = ApplicationSerializer(data=request.data)
+        serializer_data = request.data.copy()
+        serializer_data["slug"] = slug
+        serializer = ApplicationSerializer(data=serializer_data)
         serializer.is_valid(raise_exception=True)
 
         application = serializer.save(
@@ -305,6 +307,16 @@ class ServiceDetailView(APIView):
 
     def patch(self, request, service_id):
         service = self.get_service(request, service_id)
+        membership = get_application_membership(
+            request.user,
+            service.application,
+        )
+
+        if not can_manage(membership):
+            return Response(
+                {"error": "You do not have permission to update this service."},
+                status=status.HTTP_403_FORBIDDEN,
+            )
 
         if "is_active" not in request.data:
             return Response(

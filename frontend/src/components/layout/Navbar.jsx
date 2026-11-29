@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { useLocation, useNavigate } from 'react-router-dom'
 import {
   Search,
   Bell,
@@ -17,6 +17,7 @@ import { useAuth } from '../../context/AuthContext'
 import { getIncidents } from '../../services/incidentService'
 
 function Navbar() {
+  const location = useLocation()
   const navigate = useNavigate()
   const { user, signOut } = useAuth()
 
@@ -29,6 +30,7 @@ function Navbar() {
   const [error, setError] = useState(null)
 
   const inputRef = useRef(null)
+  const profileRef = useRef(null)
 
   // Open search with Cmd + K or Ctrl + K
   useEffect(() => {
@@ -55,6 +57,24 @@ function Navbar() {
       window.removeEventListener('keydown', handleKeyDown)
     }
   }, [])
+
+  useEffect(() => {
+    const handleOutsideClick = (event) => {
+      if (!profileRef.current?.contains(event.target)) {
+        setProfileOpen(false)
+      }
+    }
+
+    document.addEventListener('pointerdown', handleOutsideClick)
+
+    return () => {
+      document.removeEventListener('pointerdown', handleOutsideClick)
+    }
+  }, [])
+
+  useEffect(() => {
+    setProfileOpen(false)
+  }, [location.pathname])
 
   // Focus input and fetch incidents when modal opens
   useEffect(() => {
@@ -113,6 +133,11 @@ function Navbar() {
     setQuery('')
   }
 
+  const displayName =
+    [user?.first_name, user?.last_name].filter(Boolean).join(' ') ||
+    user?.email ||
+    'Account'
+
   const handleLogout = async () => {
     try {
       await signOut()
@@ -125,7 +150,7 @@ function Navbar() {
 
   return (
     <>
-      <header className="h-16 flex items-center justify-between px-5 border-b border-white/10 bg-[#0d121c]">
+      <header className="min-h-16 flex items-center justify-between border-b border-[#d2d2d7] bg-white px-4 py-2 text-[#1d1d1f] sm:px-5">
         <div className="flex items-center gap-4">
           <button
             onClick={() =>
@@ -133,24 +158,24 @@ function Navbar() {
                 new Event('runtimeRCA:toggle-sidebar')
               )
             }
-            className="text-gray-400 hover:text-white"
+            className="rounded-lg p-2 text-[#6e6e73] transition hover:bg-[#f5f5f7] hover:text-[#1d1d1f] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#6e6e73]"
             aria-label="Open navigation menu"
           >
             <Menu size={21} />
           </button>
 
-          <span className="text-sm text-gray-300">RuntimeRCA</span>
+          <span className="text-sm font-medium text-[#1d1d1f]">RuntimeRCA</span>
         </div>
 
-        <div className="flex items-center gap-4">
+        <div className="flex min-w-0 items-center gap-3 sm:gap-4">
           <button
             onClick={() => setSearchOpen(true)}
-            className="hidden items-center gap-2 rounded-lg border border-white/10 px-3 py-2 text-sm text-gray-400 transition hover:bg-white/5 hover:text-white sm:flex"
+            className="hidden items-center gap-2 rounded-lg border border-[#d2d2d7] bg-[#f5f5f7] px-3 py-2 text-sm text-[#6e6e73] transition hover:bg-[#ebebed] hover:text-[#1d1d1f] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#6e6e73] sm:flex"
             aria-label="Search incidents"
           >
             <Search size={16} />
             <span>Search</span>
-            <span className="ml-3 rounded border border-white/10 bg-white/5 px-1.5 py-0.5 text-[10px] font-medium">
+            <span className="ml-3 rounded border border-[#d2d2d7] bg-white px-1.5 py-0.5 text-[10px] font-medium text-[#6e6e73]">
               ⌘ K
             </span>
           </button>
@@ -161,7 +186,7 @@ function Navbar() {
                 setNotificationsOpen(!notificationsOpen)
                 setProfileOpen(false)
               }}
-              className="text-gray-400 hover:text-white"
+              className="rounded-lg p-2 text-[#6e6e73] transition hover:bg-[#f5f5f7] hover:text-[#1d1d1f] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#6e6e73]"
               aria-label="Notifications"
               aria-expanded={notificationsOpen}
             >
@@ -169,41 +194,41 @@ function Navbar() {
             </button>
 
             {notificationsOpen && (
-              <div className="absolute right-0 top-10 z-50 w-72 rounded-xl border border-white/10 bg-[#111722] p-5 shadow-xl">
-                <p className="font-medium text-white">Notifications</p>
-                <p className="mt-3 text-sm text-gray-500">
+              <div className="absolute right-0 top-10 z-50 w-72 max-w-[calc(100vw-2rem)] rounded-xl border border-[#d2d2d7] bg-white p-5 text-[#1d1d1f] shadow-lg">
+                <p className="font-medium text-[#1d1d1f]">Notifications</p>
+                <p className="mt-3 text-sm text-[#6e6e73]">
                   You're all caught up. No notifications yet.
                 </p>
               </div>
             )}
           </div>
 
-          <div className="relative">
+          <div className="relative" ref={profileRef}>
             <button
               onClick={() => {
-                setProfileOpen(!profileOpen)
+                setProfileOpen((open) => !open)
                 setNotificationsOpen(false)
               }}
-              className="flex items-center gap-2 rounded-lg p-2 hover:bg-white/5"
+              className="flex min-w-0 items-center gap-2 rounded-lg px-2 py-2 text-left transition hover:bg-[#f5f5f7] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#6e6e73] sm:gap-3 sm:px-3"
               aria-label="Open profile menu"
               aria-expanded={profileOpen}
             >
-              <div className="flex h-8 w-8 items-center justify-center rounded-full bg-blue-600/20 text-blue-400">
+              <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[#f5f5f7] text-[#1d1d1f]">
                 <User size={17} />
               </div>
 
-              <span className="hidden text-sm text-gray-300 sm:block">
-                {user?.first_name || user?.email || 'Account'}
+              <span className="max-w-[42vw] break-all text-sm leading-tight text-[#1d1d1f] sm:max-w-[18rem]">
+                {displayName}
               </span>
             </button>
 
             {profileOpen && (
-              <div className="absolute right-0 top-12 z-50 w-64 rounded-xl border border-white/10 bg-[#111722] p-3 shadow-xl">
-                <div className="border-b border-white/10 px-3 py-2">
-                  <p className="font-medium text-white">
-                    {user?.first_name || 'User'} {user?.last_name || ''}
+              <div className="absolute right-0 top-12 z-50 w-72 max-w-[calc(100vw-2rem)] rounded-xl border border-[#d2d2d7] bg-white p-3 text-[#1d1d1f] shadow-lg">
+                <div className="border-b border-[#e5e5ea] px-3 py-3">
+                  <p className="break-words font-medium text-[#1d1d1f]">
+                    {displayName}
                   </p>
-                  <p className="mt-1 break-all text-xs text-gray-500">
+                  <p className="mt-1 break-all text-xs leading-5 text-[#6e6e73]">
                     {user?.email}
                   </p>
                 </div>
@@ -213,7 +238,7 @@ function Navbar() {
                     navigate('/settings')
                     setProfileOpen(false)
                   }}
-                  className="flex w-full items-center gap-3 px-3 py-3 text-sm text-gray-400 hover:text-white"
+                  className="flex w-full items-center gap-3 rounded-lg px-3 py-3 text-sm text-[#3a3a3c] hover:bg-[#f5f5f7]"
                 >
                   <Settings size={16} />
                   Settings
@@ -221,7 +246,7 @@ function Navbar() {
 
                 <button
                   onClick={handleLogout}
-                  className="flex w-full items-center gap-3 rounded-lg px-3 py-3 text-sm text-red-400 hover:bg-red-400/10"
+                  className="flex w-full items-center gap-3 rounded-lg px-3 py-3 text-sm text-[#3a3a3c] hover:bg-[#f5f5f7]"
                 >
                   <LogOut size={16} />
                   Sign out

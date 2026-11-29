@@ -5,11 +5,11 @@ import {
   Cpu,
   MemoryStick,
   RefreshCw,
-  Search,
 } from 'lucide-react'
 
 import Sidebar from '../components/layout/Sidebar'
 import Navbar from '../components/layout/Navbar'
+import SearchField from '../components/ui/SearchField'
 import { getContainers } from '../services/containerService'
 
 function formatMemory(value) {
@@ -243,20 +243,13 @@ function Containers() {
                 </p>
               </div>
 
-              <div className="relative">
-                <Search
-                  size={16}
-                  className="absolute left-3 top-1/2 -translate-y-1/2 text-[#86868b]"
-                />
-
-                <input
-                  type="text"
-                  placeholder="Search containers..."
-                  value={search}
-                  onChange={(e) => setSearch(e.target.value)}
-                  className="w-full rounded-lg border border-[#e5e5ea] bg-[#fafafa] py-2 pl-9 pr-3 text-sm outline-none focus:border-[#0071e3] sm:w-64"
-                />
-              </div>
+              <SearchField
+                label="Search containers"
+                placeholder="Search containers..."
+                value={search}
+                onChange={(event) => setSearch(event.target.value)}
+                className="search-field-compact"
+              />
             </div>
 
             {error && (
@@ -313,7 +306,7 @@ function Containers() {
                           </p>
                         </td>
 
-                        <td className="max-w-48 truncate px-5 py-4 text-sm text-[#6e6e73]">
+                        <td className="max-w-48 break-all px-5 py-4 text-sm text-[#6e6e73]">
                           {container.image || '—'}
                         </td>
 

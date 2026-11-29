@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import {
   Server,
-  Search,
   RefreshCw,
   Power,
   Box,
@@ -14,6 +13,7 @@ import {
 
 import Sidebar from '../components/layout/Sidebar'
 import Navbar from '../components/layout/Navbar'
+import SearchField from '../components/ui/SearchField'
 
 import {
   getServices,
@@ -208,20 +208,13 @@ function Services() {
               </div>
 
               <div className="flex flex-wrap items-center gap-3">
-                <div className="relative">
-                  <Search
-                    size={16}
-                    className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400"
-                  />
-
-                  <input
-                    type="text"
-                    placeholder="Search services..."
-                    value={search}
-                    onChange={(e) => setSearch(e.target.value)}
-                    className="input-field pl-9"
-                  />
-                </div>
+                <SearchField
+                  label="Search services"
+                  placeholder="Search services..."
+                  value={search}
+                  onChange={(event) => setSearch(event.target.value)}
+                  className="search-field-compact"
+                />
 
                 <select
                   value={statusFilter}

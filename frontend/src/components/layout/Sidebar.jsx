@@ -50,27 +50,27 @@ export default function Sidebar() {
     <>
       {isOpen && (
         <div
-          className="fixed inset-0 z-40 bg-black/60"
+          className="fixed inset-0 z-40 bg-black/25"
           onClick={() => setIsOpen(false)}
         />
       )}
 
       <aside
         className={`fixed left-0 top-0 z-50 h-screen w-64
-          bg-[#0d121c] border-r border-white/10
+          border-r border-[#d2d2d7] bg-white text-[#1d1d1f]
           flex flex-col transition-transform duration-300 ease-in-out
           ${isOpen ? 'translate-x-0' : '-translate-x-full'}`}
       >
         <div className="flex items-center justify-between p-6">
           <button onClick={() => navigateTo('/')}>
-            <h1 className="text-xl font-bold text-white">
-              Runtime<span className="text-blue-500">RCA</span>
+            <h1 className="text-xl font-semibold tracking-tight text-[#1d1d1f]">
+              RuntimeRCA
             </h1>
           </button>
 
           <button
             onClick={() => setIsOpen(false)}
-            className="text-gray-400 hover:text-white"
+            className="rounded-lg p-2 text-[#6e6e73] transition hover:bg-[#f5f5f7] hover:text-[#1d1d1f]"
           >
             <X size={20} />
           </button>
@@ -78,13 +78,13 @@ export default function Sidebar() {
 
         <button
           onClick={() => navigateTo('/settings')}
-          className="mx-4 mb-6 rounded-xl border border-white/10 bg-white/5 p-4 text-left hover:bg-white/10"
+          className="mx-4 mb-6 rounded-xl border border-[#d2d2d7] bg-[#f5f5f7] p-4 text-left transition hover:bg-[#ebebed]"
         >
-          <p className="text-xs text-gray-500">WORKSPACE</p>
-          <p className="mt-1 text-sm font-medium text-white truncate">
+          <p className="text-xs font-medium tracking-wide text-[#6e6e73]">WORKSPACE</p>
+          <p className="mt-1 truncate text-sm font-medium text-[#1d1d1f]">
             {organization?.name || 'My Workspace'}
           </p>
-          <p className="text-xs text-gray-500 mt-1">
+          <p className="mt-1 text-xs text-[#6e6e73]">
             Manage workspace
           </p>
         </button>
@@ -102,21 +102,24 @@ export default function Sidebar() {
                 className={`w-full flex items-center gap-3 px-4 py-3 rounded-lg text-sm transition
                   ${
                     active
-                      ? 'bg-blue-600/15 text-blue-400'
-                      : 'text-gray-400 hover:bg-white/5 hover:text-white'
+                      ? 'bg-[#f5f5f7] text-[#1d1d1f]'
+                      : 'text-[#1d1d1f] hover:bg-[#f5f5f7]'
                   }`}
               >
-                <Icon size={18} />
+                <Icon
+                  size={18}
+                  className={active ? 'text-[#1d1d1f]' : 'text-[#6e6e73]'}
+                />
                 {name}
               </button>
             )
           })}
         </nav>
 
-        <div className="p-3 border-t border-white/10">
+        <div className="border-t border-[#d2d2d7] p-3">
           <button
             onClick={() => navigateTo('/applications')}
-            className="w-full flex items-center justify-center gap-2 bg-blue-600 hover:bg-blue-500 text-white rounded-lg py-3 text-sm"
+            className="w-full flex items-center justify-center gap-2 rounded-lg bg-[#1d1d1f] py-3 text-sm text-white transition hover:bg-[#3a3a3c]"
           >
             <Plus size={17} />
             New Application
@@ -124,7 +127,7 @@ export default function Sidebar() {
 
           <button
             onClick={() => navigateTo('/settings')}
-            className="w-full flex items-center gap-3 px-4 py-3 mt-2 text-sm text-gray-400 hover:text-white"
+            className="mt-2 flex w-full items-center gap-3 rounded-lg px-4 py-3 text-sm text-[#3a3a3c] transition hover:bg-[#f5f5f7] hover:text-[#1d1d1f]"
           >
             <Settings size={18} />
             Settings

@@ -10,6 +10,7 @@ import {
   Cpu,
   MemoryStick,
   RefreshCw,
+  Search,
   Server,
 } from 'lucide-react'
 
@@ -258,7 +259,7 @@ function Dashboard() {
               <p className="mb-3 text-sm text-red-600">{incidentError}</p>
             )}
 
-            <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 xl:grid-cols-4">
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
               <StatisticsCard
                 title="Total Incidents"
                 value={loading ? '—' : statistics.total}
@@ -306,7 +307,7 @@ function Dashboard() {
               <p className="mb-3 text-sm text-red-600">{containerError}</p>
             )}
 
-            <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 xl:grid-cols-4">
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
               <StatisticsCard
                 title="Total Containers"
                 value={loading && !containers.length ? '—' : infrastructure.total}
@@ -365,13 +366,16 @@ function Dashboard() {
               </div>
 
               <div className="flex flex-col gap-3 px-6 py-4 sm:flex-row">
-                <input
-                  type="text"
-                  placeholder="Search incidents or services..."
-                  value={searchQuery}
-                  onChange={(event) => setSearchQuery(event.target.value)}
-                  className="min-h-10 flex-1 rounded-lg border border-[#e5e5ea] bg-white px-4 text-sm outline-none focus:border-[#0071e3]"
-                />
+                <div className="search-field search-field-grow">
+                  <Search size={16} aria-hidden="true" />
+                  <input
+                    type="text"
+                    aria-label="Search incidents or services"
+                    placeholder="Search incidents or services..."
+                    value={searchQuery}
+                    onChange={(event) => setSearchQuery(event.target.value)}
+                  />
+                </div>
 
                 <select
                   value={statusFilter}
@@ -419,7 +423,7 @@ function Dashboard() {
                           className="cursor-pointer border-b border-[#f0f0f2] transition hover:bg-[#f5f8fc]"
                         >
                           <td className="px-6 py-4">
-                            <p className="max-w-[260px] truncate text-sm font-medium text-[#1d1d1f]">
+                            <p className="max-w-[260px] break-words text-sm font-medium text-[#1d1d1f]">
                               {incident.title || 'Untitled incident'}
                             </p>
                             <p className="mt-1 text-xs text-[#86868b]">

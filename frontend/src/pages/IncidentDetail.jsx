@@ -267,11 +267,11 @@ function IncidentDetail() {
 
               </div>
 
-              <div className="flex shrink-0 gap-2">
+              <div className="flex w-full flex-wrap gap-2 lg:w-auto lg:shrink-0">
 
                 <button
                   onClick={fetchDetails}
-                  className="flex items-center gap-2 rounded-lg border border-[#e5e5ea] bg-white px-4 py-2.5 text-sm font-medium text-[#1d1d1f] hover:bg-[#fafafa]"
+                  className="flex min-h-10 flex-1 items-center justify-center gap-2 whitespace-nowrap rounded-lg border border-[#e5e5ea] bg-white px-4 py-2.5 text-sm font-medium text-[#1d1d1f] hover:bg-[#fafafa] sm:flex-none"
                 >
                   <RefreshCw size={15} />
                   Refresh
@@ -280,7 +280,7 @@ function IncidentDetail() {
                 <button
                   onClick={handleStatusChange}
                   disabled={actionLoading}
-                  className={`flex items-center gap-2 rounded-lg px-4 py-2.5 text-sm font-medium text-white disabled:opacity-50 ${
+                  className={`flex min-h-10 flex-1 items-center justify-center gap-2 whitespace-nowrap rounded-lg px-4 py-2.5 text-sm font-medium text-white disabled:opacity-50 sm:flex-none ${
                     incident.status === 'resolved'
                       ? 'bg-[#0071e3] hover:bg-[#0077ed]'
                       : 'bg-[#34a853] hover:bg-[#248a3d]'
@@ -487,7 +487,7 @@ function IncidentDetail() {
 
                         <li
                           key={index}
-                          className="flex gap-3 text-sm leading-6 text-[#515154]"
+                          className="flex min-w-0 gap-3 break-words text-sm leading-6 text-[#515154]"
                         >
                           <CheckCircle
                             size={16}
@@ -537,7 +537,7 @@ function IncidentDetail() {
                             {index + 1}
                           </span>
 
-                          <p className="text-sm leading-6 text-[#515154]">
+                          <p className="min-w-0 break-words text-sm leading-6 text-[#515154]">
                             {action}
                           </p>
 
