@@ -4,6 +4,7 @@ from ingestion.models import ErrorEvent
 
 
 class ErrorEventSerializer(serializers.ModelSerializer):
+    event_id = serializers.UUIDField(required=False)
     service_name = serializers.CharField(
         max_length=200,
         required=True,
@@ -14,6 +15,7 @@ class ErrorEventSerializer(serializers.ModelSerializer):
         model = ErrorEvent
         fields = [
             "id",
+            "event_id",
             "service_name",
             "message",
             "exception_type",

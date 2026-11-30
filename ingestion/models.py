@@ -16,6 +16,11 @@ class ErrorEvent(models.Model):
         default=uuid.uuid4,
         editable=False,
     )
+    event_id = models.UUIDField(
+        null=True,
+        blank=True,
+        db_index=True,
+    )
     service = models.ForeignKey(
         "applications.Service",
         on_delete=models.CASCADE,
@@ -65,6 +70,12 @@ class ErrorEvent(models.Model):
 
     class Meta:
         ordering = ["-received_at"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["application", "event_id"],
+                name="unique_application_event_id",
+            )
+        ]
         indexes = [
             models.Index(
                 fields=["application", "-received_at"],

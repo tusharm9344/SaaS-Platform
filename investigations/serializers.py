@@ -21,5 +21,6 @@ class InvestigationSerializer(serializers.ModelSerializer):
             "recommended_actions",
             "created_at",
             "completed_at",
+            "last_event_at",
         ]
         read_only_fields = fields

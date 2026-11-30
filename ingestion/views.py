@@ -1,3 +1,5 @@
+import uuid
+
 from django.db import transaction
 from django.utils import timezone
 
@@ -44,6 +46,7 @@ class ErrorIngestionView(APIView):
         validated_data = serializer.validated_data
 
         service_name = validated_data.pop("service_name")
+        event_id = validated_data.pop("event_id", None) or uuid.uuid4()
         environment = validated_data["environment"]
 
         validated_data["message"] = redact_sensitive_data(
@@ -60,41 +63,98 @@ class ErrorIngestionView(APIView):
 
         with transaction.atomic():
 
-            service, created = Service.objects.get_or_create(
+            existing_event = (
+                ErrorEvent.objects.select_related(
+                    "incident",
+                    "service",
+                )
+                .filter(
+                    application=api_key.application,
+                    event_id=event_id,
+                )
+                .first()
+            )
+
+            if existing_event:
+                return Response(
+                    {
+                        "event_id": str(existing_event.event_id),
+                        "record_id": str(existing_event.id),
+                        "incident_id": (
+                            str(existing_event.incident_id)
+                            if existing_event.incident_id
+                            else None
+                        ),
+                        "service_id": (
+                            str(existing_event.service_id)
+                            if existing_event.service_id
+                            else None
+                        ),
+                        "service_name": (
+                            existing_event.service.name
+                            if existing_event.service
+                            else None
+                        ),
+                        "service_created": False,
+                        "fingerprint": existing_event.fingerprint,
+                        "status": "duplicate",
+                        "duplicate": True,
+                        "message": "Event was already accepted.",
+                    },
+                    status=status.HTTP_200_OK,
+                )
+
+            service, service_created = Service.objects.get_or_create(
                 application=api_key.application,
                 name=service_name,
                 environment=environment,
             )
 
-            Service.objects.filter(pk=service.pk).update(
-                last_seen=timezone.now(),
-                is_active=True,
-            )
-
-            event = ErrorEvent.objects.create(
+            event, created = ErrorEvent.objects.get_or_create(
                 application=api_key.application,
-                service=service,
-                **validated_data,
+                event_id=event_id,
+                defaults={
+                    "service": service,
+                    **validated_data,
+                },
             )
 
-            incident = group_error_event(event)
+            if created:
+                Service.objects.filter(pk=service.pk).update(
+                    last_seen=timezone.now(),
+                    is_active=True,
+                )
+                incident = group_error_event(event)
 
-            # Schedule RCA only after the transaction commits.
-            transaction.on_commit(
-                lambda incident_id=str(incident.id):
-                    investigate_incident_task.delay(incident_id)
-            )
+                # Schedule RCA only after the transaction commits.
+                transaction.on_commit(
+                    lambda incident_id=str(incident.id):
+                        investigate_incident_task.delay(incident_id)
+                )
+            else:
+                incident = event.incident
+                service = event.service
 
         return Response(
             {
-                "event_id": str(event.id),
-                "incident_id": str(incident.id),
-                "service_id": str(service.id),
+                "event_id": str(event.event_id),
+                "record_id": str(event.id),
+                "incident_id": str(incident.id) if incident else None,
+                "service_id": str(service.id) if service else None,
                 "service_name": service.name,
-                "service_created": created,
+                "service_created": service_created,
                 "fingerprint": event.fingerprint,
-                "status": "accepted",
-                "message": "Error event stored and grouped successfully.",
+                "status": "accepted" if created else "duplicate",
+                "duplicate": not created,
+                "message": (
+                    "Error event stored and grouped successfully."
+                    if created
+                    else "Event was already accepted."
+                ),
             },
-            status=status.HTTP_201_CREATED,
+            status=(
+                status.HTTP_201_CREATED
+                if created
+                else status.HTTP_200_OK
+            ),
         )

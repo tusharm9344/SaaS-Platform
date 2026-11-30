@@ -620,7 +620,38 @@ def investigate_incident(incident, investigation):
 
     investigation.status = Investigation.Status.COMPLETED
     investigation.completed_at = timezone.now()
+    investigation.last_event_at = (
+        events[0].occurred_at
+        if events
+        else None
+    )
 
-    investigation.save()
+    lease_owner = getattr(investigation, "_lease_owner", None)
+
+    if lease_owner:
+        updated = Investigation.objects.filter(
+            pk=investigation.pk,
+            status=Investigation.Status.RUNNING,
+            lease_owner=lease_owner,
+        ).update(
+            status=Investigation.Status.COMPLETED,
+            summary=investigation.summary,
+            hypotheses=investigation.hypotheses,
+            evidence=investigation.evidence,
+            recommended_actions=investigation.recommended_actions,
+            completed_at=investigation.completed_at,
+            last_event_at=investigation.last_event_at,
+            lease_expires_at=None,
+            lease_owner="",
+        )
+
+        if not updated:
+            investigation.refresh_from_db()
+            return investigation
+
+        investigation.lease_owner = ""
+        investigation.lease_expires_at = None
+    else:
+        investigation.save()
 
     return investigation

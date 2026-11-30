@@ -2,6 +2,7 @@ import unittest
 import sys
 import threading
 from unittest.mock import MagicMock, patch
+from urllib.error import URLError
 
 from runtime_rca import RuntimeRCA
 from runtime_rca.exceptions import ConfigurationError
@@ -61,6 +62,7 @@ class RuntimeRCATests(unittest.TestCase):
 
             payload = mock_submit.call_args[0][0]
 
+            self.assertIn("event_id", payload)
             self.assertEqual(
                 payload["exception_type"],
                 "ValueError",
@@ -95,6 +97,7 @@ class RuntimeRCATests(unittest.TestCase):
                 payload["message"],
                 "Database connection failed",
             )
+            self.assertIn("event_id", payload)
 
     def test_invalid_message_is_rejected(self):
         self.assertFalse(
@@ -133,6 +136,34 @@ class RuntimeRCATests(unittest.TestCase):
             )
 
             self.assertTrue(result)
+
+    def test_transport_retries_preserve_event_id(self):
+        payload = {
+            "event_id": "11111111-1111-1111-1111-111111111111",
+            "message": "Retry this event",
+        }
+        response = MagicMock()
+        response.status = 200
+        response.__enter__.return_value = response
+
+        with patch(
+            "runtime_rca.transport.urlopen",
+            side_effect=[URLError("temporary"), response],
+        ) as mock_urlopen, patch(
+            "runtime_rca.transport.time.sleep"
+        ):
+            result = self.rca.transport.send_event(payload)
+
+        self.assertTrue(result)
+        self.assertEqual(mock_urlopen.call_count, 2)
+        self.assertEqual(
+            mock_urlopen.call_args_list[0].args[0].data,
+            mock_urlopen.call_args_list[1].args[0].data,
+        )
+        self.assertIn(
+            b'"event_id": "11111111-1111-1111-1111-111111111111"',
+            mock_urlopen.call_args_list[0].args[0].data,
+        )
 
     def test_main_thread_exception_hook(self):
         with patch("sys.excepthook") as previous_hook:

@@ -2,6 +2,7 @@ import logging
 import sys
 import threading
 import traceback
+import uuid
 
 from datetime import datetime, timezone
 
@@ -78,6 +79,7 @@ class RuntimeRCA:
             )
 
             payload = {
+                "event_id": str(uuid.uuid4()),
                 "service_name": self.service_name,
                 "message": str(exception),
                 "exception_type": type(exception).__name__,
@@ -102,6 +104,7 @@ class RuntimeRCA:
                 return False
 
             payload = {
+                "event_id": str(uuid.uuid4()),
                 "service_name": self.service_name,
                 "message": message,
                 "exception_type": "",
