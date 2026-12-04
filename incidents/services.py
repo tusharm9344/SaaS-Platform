@@ -8,6 +8,9 @@ from django.db.models import F
 from django.utils import timezone
 
 from incidents.models import Incident
+from investigations.tasks import investigate_incident_task
+
+
 def generate_fingerprint(event):
     """
     Generate a stable fingerprint for similar error events.
@@ -151,6 +154,10 @@ def detect_container_anomalies(container):
         )
 
         if created:
+            transaction.on_commit(
+                lambda incident_id=str(incident.id):
+                    investigate_incident_task.delay(incident_id)
+            )
             return
 
         updates = {

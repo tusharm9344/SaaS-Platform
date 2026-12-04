@@ -1,3 +1,4 @@
+from unittest.mock import patch
 
 from django.test import TestCase
 from django.utils import timezone
@@ -140,8 +141,55 @@ class ContainerAnomalyTests(TestCase):
             metrics_updated_at=timezone.now(),
         )
 
-    def test_high_cpu_creates_and_updates_incident(self):
-        detect_container_anomalies(self.container)
+    @patch("incidents.services.investigate_incident_task.delay")
+    def test_new_infrastructure_incident_is_investigated_after_commit(
+        self,
+        mock_task,
+    ):
+        with self.captureOnCommitCallbacks(execute=True):
+            detect_container_anomalies(self.container)
+            incident = Incident.objects.get(
+                application=self.application,
+                service=self.service,
+            )
+
+            mock_task.assert_not_called()
+
+        mock_task.assert_called_once_with(str(incident.id))
+
+    @patch("incidents.services.investigate_incident_task.delay")
+    def test_existing_infrastructure_incident_does_not_reschedule(
+        self,
+        mock_task,
+    ):
+        with self.captureOnCommitCallbacks(execute=True):
+            detect_container_anomalies(self.container)
+            detect_container_anomalies(self.container)
+
+        mock_task.assert_called_once()
+
+    @patch("incidents.services.investigate_incident_task.delay")
+    def test_failed_infrastructure_incident_creation_does_not_schedule(
+        self,
+        mock_task,
+    ):
+        with patch(
+            "incidents.services.Incident.objects.get_or_create",
+            side_effect=RuntimeError("incident persistence failed"),
+        ):
+            with self.captureOnCommitCallbacks(execute=True):
+                with self.assertRaisesRegex(
+                    RuntimeError,
+                    "incident persistence failed",
+                ):
+                    detect_container_anomalies(self.container)
+
+        mock_task.assert_not_called()
+
+    @patch("incidents.services.investigate_incident_task.delay")
+    def test_high_cpu_creates_and_updates_incident(self, mock_task):
+        with self.captureOnCommitCallbacks(execute=True):
+            detect_container_anomalies(self.container)
         incident = Incident.objects.get(
             application=self.application,
             service=self.service,
@@ -157,6 +205,7 @@ class ContainerAnomalyTests(TestCase):
         incident.refresh_from_db()
         self.assertEqual(incident.occurrence_count, 1)
         self.assertEqual(incident.status, Incident.Status.OPEN)
+        mock_task.assert_called_once_with(str(incident.id))
 
     def test_low_cpu_resolves_incident_and_high_cpu_reopens_it(self):
         detect_container_anomalies(self.container)
