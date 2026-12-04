@@ -26,6 +26,7 @@ import {
   resolveIncident,
   reopenIncident,
 } from '../services/incidentService'
+import { formatLokiTimestamp } from '../utils/lokiTimestamp'
 
 
 function formatDate(dateString) {
@@ -119,7 +120,7 @@ function getEvidenceDetails(item) {
       ['Window end', formatDate(item.window_end)],
     ],
     container_log: [
-      ['Timestamp', formatDate(item.timestamp)],
+      ['Timestamp', formatLokiTimestamp(item.timestamp)],
       ['Container', item.container],
       ['Service', item.service_name],
       ['Message', item.message],
