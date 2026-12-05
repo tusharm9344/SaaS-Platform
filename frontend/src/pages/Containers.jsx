@@ -3,14 +3,16 @@ import {
   Container,
   Activity,
   Cpu,
-  MemoryStick,
   RefreshCw,
 } from 'lucide-react'
 
 import Sidebar from '../components/layout/Sidebar'
 import Navbar from '../components/layout/Navbar'
 import SearchField from '../components/ui/SearchField'
-import { getContainers } from '../services/containerService'
+import {
+  getContainers,
+  updateContainerMonitoring,
+} from '../services/containerService'
 
 function formatMemory(value) {
   if (value === null || value === undefined) return '—'
@@ -66,6 +68,7 @@ function Containers() {
   const [containers, setContainers] = useState([])
   const [loading, setLoading] = useState(true)
   const [refreshing, setRefreshing] = useState(false)
+  const [updatingContainerId, setUpdatingContainerId] = useState(null)
   const [error, setError] = useState('')
   const [search, setSearch] = useState('')
   const [lastUpdated, setLastUpdated] = useState(null)
@@ -92,8 +95,39 @@ function Containers() {
     }
   }, [])
 
+  const handleMonitoringChange = async (container) => {
+    setUpdatingContainerId(container.id)
+    setError('')
+
+    try {
+      const updatedContainer = await updateContainerMonitoring(
+        container.id,
+        !container.is_monitored
+      )
+
+      setContainers((currentContainers) =>
+        currentContainers.map((currentContainer) =>
+          currentContainer.id === updatedContainer.id
+            ? {
+                ...currentContainer,
+                is_monitored: updatedContainer.is_monitored,
+              }
+            : currentContainer
+        )
+      )
+    } catch (err) {
+      setError(
+        err.response?.data?.detail ||
+        err.response?.data?.error ||
+        'Unable to update container monitoring.'
+      )
+    } finally {
+      setUpdatingContainerId(null)
+    }
+  }
+
   useEffect(() => {
-    fetchContainers()
+    void Promise.resolve().then(fetchContainers)
 
     const interval = setInterval(() => {
       fetchContainers()
@@ -266,6 +300,7 @@ function Containers() {
                     <th className="px-5 py-4">Image</th>
                     <th className="px-5 py-4">Service</th>
                     <th className="px-5 py-4">Status</th>
+                    <th className="px-5 py-4">Monitoring</th>
                     <th className="px-5 py-4">CPU</th>
                     <th className="px-5 py-4">Memory</th>
                   </tr>
@@ -275,7 +310,7 @@ function Containers() {
                   {loading ? (
                     <tr>
                       <td
-                        colSpan="6"
+                        colSpan="7"
                         className="px-5 py-12 text-center text-sm text-[#86868b]"
                       >
                         Loading containers...
@@ -284,7 +319,7 @@ function Containers() {
                   ) : filteredContainers.length === 0 ? (
                     <tr>
                       <td
-                        colSpan="6"
+                        colSpan="7"
                         className="px-5 py-12 text-center text-sm text-[#86868b]"
                       >
                         No containers found.
@@ -316,6 +351,39 @@ function Containers() {
 
                         <td className="px-5 py-4">
                           <StatusBadge status={container.status} />
+                        </td>
+
+                        <td className="px-5 py-4">
+                          <div className="flex min-w-36 items-center gap-3">
+                            <button
+                              type="button"
+                              role="switch"
+                              aria-checked={container.is_monitored}
+                              aria-label={`${container.is_monitored ? 'Disable' : 'Enable'} monitoring for ${container.name}`}
+                              disabled={updatingContainerId !== null}
+                              onClick={() => handleMonitoringChange(container)}
+                              className={`relative inline-flex h-6 w-11 shrink-0 items-center rounded-full transition disabled:cursor-not-allowed disabled:opacity-50 ${
+                                container.is_monitored
+                                  ? 'bg-[#0071e3]'
+                                  : 'bg-[#d2d2d7]'
+                              }`}
+                            >
+                              <span
+                                className={`inline-block h-5 w-5 transform rounded-full bg-white shadow transition ${
+                                  container.is_monitored
+                                    ? 'translate-x-5'
+                                    : 'translate-x-0.5'
+                                }`}
+                              />
+                            </button>
+                            <span className="text-xs text-[#6e6e73]">
+                              {updatingContainerId === container.id
+                                ? 'Updating...'
+                                : container.is_monitored
+                                  ? 'Enabled'
+                                  : 'Disabled'}
+                            </span>
+                          </div>
                         </td>
 
                         <td className="px-5 py-4">

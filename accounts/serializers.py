@@ -13,7 +13,10 @@ class RegisterSerializer(serializers.Serializer):
 
 class LoginSerializer(serializers.Serializer):
     email = serializers.EmailField()
-    password = serializers.CharField(write_only=True)
+    password = serializers.CharField(
+        write_only=True,
+        trim_whitespace=False,
+    )
 
 
 class GoogleAuthSerializer(serializers.Serializer):

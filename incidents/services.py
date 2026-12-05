@@ -100,6 +100,9 @@ def detect_container_anomalies(container):
     Manage incident creation, updates, recovery, and reopening.
     """
 
+    if not container.is_monitored or not container.service.is_active:
+        return
+
     thresholds = {
         "high_cpu": (
             container.cpu_percent,

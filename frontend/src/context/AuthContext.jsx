@@ -54,6 +54,15 @@ export function AuthProvider({ children }) {
     setOrganization(null)
   }, [])
 
+  const setActiveOrganization = useCallback((nextOrganization) => {
+    if (!nextOrganization?.id || !nextOrganization?.slug) {
+      throw new Error('Organization response is missing required data.')
+    }
+
+    localStorage.setItem('organization', JSON.stringify(nextOrganization))
+    setOrganization(nextOrganization)
+  }, [])
+
   useEffect(() => {
     let active = true
 
@@ -132,6 +141,7 @@ export function AuthProvider({ children }) {
     signUp,
     signInWithGoogle,
     signOut,
+    setActiveOrganization,
   }), [
     user,
     organization,
@@ -140,6 +150,7 @@ export function AuthProvider({ children }) {
     signUp,
     signInWithGoogle,
     signOut,
+    setActiveOrganization,
   ])
 
   return (

@@ -67,7 +67,7 @@ class GoogleAuthTests(APITestCase):
         self.assertEqual(reverse("current-user"), "/api/v1/auth/me/")
         self.assertEqual(reverse("logout"), "/api/v1/auth/logout/")
 
-    def test_password_registration_creates_workspace_and_token(self):
+    def test_password_registration_creates_token_without_organization(self):
         response = self.client.post(
             reverse("register"),
             {
@@ -83,7 +83,8 @@ class GoogleAuthTests(APITestCase):
         user = User.objects.get(email="new-password-user@example.com")
         self.assertTrue(user.check_password("strong-password-123"))
         self.assertTrue(Token.objects.filter(user=user).exists())
-        self.assertTrue(Membership.objects.filter(user=user).exists())
+        self.assertFalse(Membership.objects.filter(user=user).exists())
+        self.assertIsNone(response.data["organization"])
 
     def test_password_login_returns_authentication_token(self):
         user = User(email="Case.User@example.com")
@@ -101,7 +102,55 @@ class GoogleAuthTests(APITestCase):
 
         self.assertEqual(response.status_code, status.HTTP_200_OK)
         self.assertTrue(response.data["token"])
+        self.assertEqual(
+            set(response.data),
+            {"token", "user", "organization"},
+        )
+        self.assertEqual(
+            response.data["token"],
+            Token.objects.get(user=user).key,
+        )
         self.assertEqual(response.data["user"]["id"], str(user.id))
+
+    def test_password_login_preserves_leading_and_trailing_whitespace(self):
+        password = "  password-with-boundary-spaces  "
+        user = User.objects.create_user(
+            email="whitespace-password@example.com",
+            password=password,
+        )
+
+        self.assertTrue(user.check_password(password))
+
+        response = self.client.post(
+            reverse("login"),
+            {
+                "email": user.email,
+                "password": password,
+            },
+            format="json",
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+
+    def test_password_login_ignores_invalid_stored_authentication_token(self):
+        user = User.objects.create_user(
+            email="stale-token-user@example.com",
+            password="strong-password-123",
+        )
+        self.client.credentials(
+            HTTP_AUTHORIZATION="Token deliberately-invalid",
+        )
+
+        response = self.client.post(
+            reverse("login"),
+            {
+                "email": user.email,
+                "password": "strong-password-123",
+            },
+            format="json",
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
 
     def test_password_login_rejects_incorrect_password(self):
         User.objects.create_user(
@@ -175,7 +224,7 @@ class GoogleAuthTests(APITestCase):
         self.assertFalse(Token.objects.filter(user=user).exists())
 
     @patch("accounts.views.id_token.verify_oauth2_token")
-    def test_creates_user_workspace_and_token(self, verify_token):
+    def test_creates_user_without_organization_and_returns_token(self, verify_token):
         verify_token.return_value = {
             "email": "new-user@example.com",
             "email_verified": True,
@@ -191,14 +240,10 @@ class GoogleAuthTests(APITestCase):
 
         self.assertEqual(response.status_code, status.HTTP_200_OK)
         user = User.objects.get(email="new-user@example.com")
-        membership = Membership.objects.get(user=user)
-        self.assertEqual(membership.role, Membership.Role.OWNER)
+        self.assertFalse(Membership.objects.filter(user=user).exists())
         self.assertTrue(Token.objects.filter(user=user).exists())
         self.assertEqual(response.data["user"]["first_name"], "New")
-        self.assertEqual(
-            response.data["organization"]["id"],
-            str(membership.organization_id),
-        )
+        self.assertIsNone(response.data["organization"])
 
     @patch("accounts.views.id_token.verify_oauth2_token")
     def test_reuses_existing_account(self, verify_token):

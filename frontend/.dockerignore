@@ -4,6 +4,9 @@
 **/.env
 **/.env.*
 
+# Only public Vite build-time values belong in this file.
+!.env
+
 # Installed dependencies and build output
 node_modules
 dist

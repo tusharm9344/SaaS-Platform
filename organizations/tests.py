@@ -8,6 +8,118 @@ from organizations.models import AIProviderConfig, Membership, Organization
 
 
 @override_settings(SECURE_SSL_REDIRECT=False)
+class OrganizationCreationTests(TestCase):
+    def setUp(self):
+        self.client = APIClient()
+        self.user = get_user_model().objects.create_user(
+            email="organization-creator@example.com",
+            password="strong-password-123",
+        )
+        token = Token.objects.create(user=self.user)
+        self.client.credentials(
+            HTTP_AUTHORIZATION=f"Token {token.key}",
+        )
+        self.url = reverse("organization-list")
+
+    def test_creates_organization_with_normalized_code_and_owner_membership(
+        self,
+    ):
+        response = self.client.post(
+            self.url,
+            {"name": "Acme Operations", "code": "  acme-ops  "},
+            format="json",
+        )
+
+        self.assertEqual(response.status_code, 201)
+        organization = Organization.objects.get(slug="ACME-OPS")
+        membership = Membership.objects.get(user=self.user)
+        self.assertEqual(organization.name, "Acme Operations")
+        self.assertEqual(membership.organization, organization)
+        self.assertEqual(membership.role, Membership.Role.OWNER)
+        self.assertEqual(
+            response.data,
+            {
+                "id": str(organization.id),
+                "name": organization.name,
+                "slug": "ACME-OPS",
+                "role": Membership.Role.OWNER,
+            },
+        )
+
+    def test_rejects_duplicate_code_case_insensitively(self):
+        Organization.objects.create(
+            name="Existing",
+            slug="existing-code",
+        )
+
+        response = self.client.post(
+            self.url,
+            {"name": "Another", "code": "EXISTING-CODE"},
+            format="json",
+        )
+
+        self.assertEqual(response.status_code, 400)
+        self.assertFalse(Membership.objects.filter(user=self.user).exists())
+
+    def test_rejects_missing_required_fields(self):
+        for data in ({}, {"name": "Missing Code"}, {"code": "MISSING-NAME"}):
+            with self.subTest(data=data):
+                response = self.client.post(self.url, data, format="json")
+                self.assertEqual(response.status_code, 400)
+
+        self.assertFalse(Organization.objects.exists())
+
+    def test_rejects_unauthenticated_request(self):
+        self.client.credentials()
+
+        response = self.client.post(
+            self.url,
+            {"name": "Acme", "code": "ACME"},
+            format="json",
+        )
+
+        self.assertEqual(response.status_code, 401)
+        self.assertFalse(Organization.objects.exists())
+
+    def test_prevents_user_from_creating_a_second_organization(self):
+        first_response = self.client.post(
+            self.url,
+            {"name": "First", "code": "FIRST"},
+            format="json",
+        )
+        second_response = self.client.post(
+            self.url,
+            {"name": "Second", "code": "SECOND"},
+            format="json",
+        )
+
+        self.assertEqual(first_response.status_code, 201)
+        self.assertEqual(second_response.status_code, 409)
+        self.assertEqual(Membership.objects.filter(user=self.user).count(), 1)
+
+    def test_does_not_accept_frontend_organization_ownership(self):
+        other_organization = Organization.objects.create(
+            name="Other Organization",
+            slug="other-organization",
+        )
+
+        response = self.client.post(
+            self.url,
+            {
+                "name": "My Organization",
+                "code": "MY-ORGANIZATION",
+                "organization_id": str(other_organization.id),
+            },
+            format="json",
+        )
+
+        self.assertEqual(response.status_code, 201)
+        membership = Membership.objects.get(user=self.user)
+        self.assertNotEqual(membership.organization, other_organization)
+        self.assertEqual(membership.organization.slug, "MY-ORGANIZATION")
+
+
+@override_settings(SECURE_SSL_REDIRECT=False)
 class AIProviderConfigRoleAuthorizationTests(TestCase):
     def setUp(self):
         self.client = APIClient()

@@ -222,3 +222,43 @@ class ContainerAnomalyTests(TestCase):
         detect_container_anomalies(self.container)
         incident.refresh_from_db()
         self.assertEqual(incident.status, Incident.Status.OPEN)
+
+    def test_unmonitored_container_does_not_create_anomaly_incident(self):
+        self.container.is_monitored = False
+        self.container.save(update_fields=["is_monitored"])
+
+        detect_container_anomalies(self.container)
+
+        self.assertFalse(
+            Incident.objects.filter(service=self.service).exists()
+        )
+
+    def test_inactive_service_does_not_create_anomaly_incident(self):
+        self.service.is_active = False
+        self.service.save(update_fields=["is_active"])
+
+        detect_container_anomalies(self.container)
+
+        self.assertFalse(
+            Incident.objects.filter(service=self.service).exists()
+        )
+
+    def test_reenabled_container_generates_anomaly_on_next_detection(self):
+        self.container.is_monitored = False
+        self.container.save(update_fields=["is_monitored"])
+
+        detect_container_anomalies(self.container)
+        self.assertFalse(
+            Incident.objects.filter(service=self.service).exists()
+        )
+
+        self.container.is_monitored = True
+        self.container.save(update_fields=["is_monitored"])
+        detect_container_anomalies(self.container)
+
+        self.assertTrue(
+            Incident.objects.filter(
+                service=self.service,
+                title__startswith="High CPU usage",
+            ).exists()
+        )

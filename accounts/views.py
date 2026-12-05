@@ -1,9 +1,6 @@
-import uuid
-
 from django.conf import settings
 from django.contrib.auth import authenticate
 from django.db import transaction
-from django.utils.text import slugify
 
 from google.auth.transport import requests as google_requests
 from google.oauth2 import id_token
@@ -15,7 +12,7 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from accounts.models import User
-from organizations.models import Organization, Membership
+from organizations.models import Membership
 
 from .serializers import (
     RegisterSerializer,
@@ -23,31 +20,6 @@ from .serializers import (
     GoogleAuthSerializer,
     UserSerializer,
 )
-
-
-def create_default_organization(user):
-    """Create a personal organization for a newly registered user."""
-
-    base_name = (
-        f"{user.first_name}'s Workspace"
-        if user.first_name
-        else "My Workspace"
-    )
-
-    slug = f"{slugify(base_name)}-{uuid.uuid4().hex[:8]}"
-
-    organization = Organization.objects.create(
-        name=base_name,
-        slug=slug,
-    )
-
-    Membership.objects.create(
-        user=user,
-        organization=organization,
-        role="owner",
-    )
-
-    return organization
 
 
 def get_user_response(user):
@@ -103,8 +75,6 @@ class RegisterView(APIView):
             user.set_password(data["password"])
             user.save()
 
-            create_default_organization(user)
-
         return Response(
             get_user_response(user),
             status=status.HTTP_201_CREATED,
@@ -112,6 +82,7 @@ class RegisterView(APIView):
 
 
 class LoginView(APIView):
+    authentication_classes = []
     permission_classes = [AllowAny]
 
     def post(self, request):
@@ -194,8 +165,6 @@ class GoogleAuthView(APIView):
 
                 user.set_unusable_password()
                 user.save()
-
-                create_default_organization(user)
 
             elif not user.is_active:
                 return Response(

@@ -8,6 +8,7 @@ from applications.views import (
     ServiceDetailView,
     ServiceListView,
     ContainerListView,
+    ContainerMonitoringView,
     ContainerDiscoveryView,
 )
 
@@ -51,5 +52,10 @@ urlpatterns = [
         "containers/",
         ContainerListView.as_view(),
         name="container-list",
+    ),
+    path(
+        "containers/<uuid:container_id>/monitoring/",
+        ContainerMonitoringView.as_view(),
+        name="container-monitoring",
     ),
 ]

@@ -59,7 +59,11 @@ class Membership(models.Model):
             models.UniqueConstraint(
                 fields=["user", "organization"],
                 name="unique_user_organization_membership",
-            )
+            ),
+            models.UniqueConstraint(
+                fields=["user"],
+                name="unique_organization_membership_per_user",
+            ),
         ]
 
     def __str__(self):

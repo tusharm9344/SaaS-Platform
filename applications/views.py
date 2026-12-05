@@ -428,8 +428,7 @@ class ContainerDiscoveryView(APIView):
                 )
 
                 service.last_seen = now
-                service.is_active = True
-                service.save(update_fields=["last_seen", "is_active"])
+                service.save(update_fields=["last_seen"])
 
                 container, created = DiscoveredContainer.objects.update_or_create(
                     application=application,
@@ -490,7 +489,6 @@ class ContainerListView(APIView):
         containers = (
             DiscoveredContainer.objects.filter(
                 application__organization_id__in=get_user_organization_ids(request.user),
-                is_monitored=True,
             )
             .select_related("application", "service", "agent")
             .order_by("-last_seen")
@@ -501,4 +499,41 @@ class ContainerListView(APIView):
         return Response({
             "count": len(serializer.data),
             "containers": serializer.data,
+        })
+
+
+class ContainerMonitoringView(APIView):
+    authentication_classes = [TokenAuthentication]
+    permission_classes = [IsAuthenticated]
+
+    def patch(self, request, container_id):
+        container = get_object_or_404(
+            DiscoveredContainer.objects.select_related("application"),
+            id=container_id,
+            application__organization_id__in=get_user_organization_ids(request.user),
+        )
+        membership = get_application_membership(
+            request.user,
+            container.application,
+        )
+
+        if not can_manage(membership):
+            return Response(
+                {"detail": "You do not have permission to update this container."},
+                status=status.HTTP_403_FORBIDDEN,
+            )
+
+        is_monitored = request.data.get("is_monitored")
+        if not isinstance(is_monitored, bool):
+            return Response(
+                {"detail": "is_monitored must be a boolean."},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        container.is_monitored = is_monitored
+        container.save(update_fields=["is_monitored"])
+
+        return Response({
+            "id": str(container.id),
+            "is_monitored": container.is_monitored,
         })

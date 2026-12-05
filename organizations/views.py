@@ -1,6 +1,8 @@
 import json
 import logging
 
+from django.contrib.auth import get_user_model
+from django.db import IntegrityError, transaction
 from django.shortcuts import get_object_or_404
 
 from rest_framework import status
@@ -10,6 +12,7 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from organizations.models import Membership, Organization, AIProviderConfig
+from organizations.serializers import OrganizationCreateSerializer
 from organizations.crypto import encrypt_api_key, decrypt_api_key
 from investigations.clients.ai import generate_completion
 
@@ -228,3 +231,63 @@ class OrganizationListView(APIView):
                 for membership in memberships
             ]
         })
+
+    def post(self, request):
+        serializer = OrganizationCreateSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+
+        data = serializer.validated_data
+        try:
+            with transaction.atomic():
+                user = get_user_model().objects.select_for_update().get(
+                    pk=request.user.pk,
+                )
+
+                if Membership.objects.filter(user=user).exists():
+                    return Response(
+                        {"detail": "You already belong to an organization."},
+                        status=status.HTTP_409_CONFLICT,
+                    )
+
+                if Organization.objects.filter(
+                    slug__iexact=data["code"],
+                ).exists():
+                    return Response(
+                        {"detail": "An organization with this code already exists."},
+                        status=status.HTTP_400_BAD_REQUEST,
+                    )
+
+                organization = Organization.objects.create(
+                    name=data["name"],
+                    slug=data["code"],
+                )
+                Membership.objects.create(
+                    user=user,
+                    organization=organization,
+                    role=Membership.Role.OWNER,
+                )
+        except IntegrityError:
+            if Membership.objects.filter(user=request.user).exists():
+                return Response(
+                    {"detail": "You already belong to an organization."},
+                    status=status.HTTP_409_CONFLICT,
+                )
+
+            if Organization.objects.filter(
+                slug__iexact=data["code"],
+            ).exists():
+                return Response(
+                    {"detail": "An organization with this code already exists."},
+                    status=status.HTTP_400_BAD_REQUEST,
+                )
+            raise
+
+        return Response(
+            {
+                "id": str(organization.id),
+                "name": organization.name,
+                "slug": organization.slug,
+                "role": Membership.Role.OWNER,
+            },
+            status=status.HTTP_201_CREATED,
+        )

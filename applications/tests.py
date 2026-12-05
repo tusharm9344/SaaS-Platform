@@ -206,6 +206,126 @@ class ServiceDetailAuthorizationTests(TestCase):
                 self.assertEqual(response.status_code, 400)
 
 
+class ContainerMonitoringAuthorizationTests(TestCase):
+    def setUp(self):
+        self.client = APIClient()
+        self.organization = Organization.objects.create(
+            name="Container Monitoring Organization",
+            slug="container-monitoring-organization",
+        )
+        self.application = Application.objects.create(
+            organization=self.organization,
+            name="Container Monitoring Application",
+            slug="container-monitoring-application",
+        )
+        self.service = Service.objects.create(
+            application=self.application,
+            name="api",
+            environment="production",
+        )
+        self.container = DiscoveredContainer.objects.create(
+            application=self.application,
+            service=self.service,
+            container_id="monitoring-container",
+            name="api-1",
+            image="api:latest",
+            status="running",
+        )
+        self.url = (
+            f"/api/v1/containers/{self.container.id}/monitoring/"
+        )
+
+    def authenticate_as(self, role=None):
+        user = get_user_model()(
+            email=f"container-monitoring-{role or 'external'}@example.com",
+        )
+        user.set_password("strong-password-123")
+        user.save()
+
+        if role:
+            Membership.objects.create(
+                user=user,
+                organization=self.organization,
+                role=role,
+            )
+
+        token = Token.objects.create(user=user)
+        self.client.credentials(
+            HTTP_AUTHORIZATION=f"Token {token.key}"
+        )
+
+    def test_owner_can_disable_and_reenable_container_monitoring(self):
+        self.authenticate_as(Membership.Role.OWNER)
+
+        for is_monitored in (False, True):
+            with self.subTest(is_monitored=is_monitored):
+                response = self.client.patch(
+                    self.url,
+                    {"is_monitored": is_monitored},
+                    format="json",
+                )
+
+                self.assertEqual(response.status_code, 200)
+                self.assertEqual(
+                    response.data["is_monitored"],
+                    is_monitored,
+                )
+                self.container.refresh_from_db()
+                self.assertEqual(
+                    self.container.is_monitored,
+                    is_monitored,
+                )
+
+    def test_user_outside_organization_cannot_modify_container(self):
+        self.authenticate_as()
+
+        response = self.client.patch(
+            self.url,
+            {"is_monitored": False},
+            format="json",
+        )
+
+        self.assertEqual(response.status_code, 404)
+        self.container.refresh_from_db()
+        self.assertTrue(self.container.is_monitored)
+
+    def test_member_cannot_modify_container_monitoring(self):
+        self.authenticate_as(Membership.Role.MEMBER)
+
+        response = self.client.patch(
+            self.url,
+            {"is_monitored": False},
+            format="json",
+        )
+
+        self.assertEqual(response.status_code, 403)
+        self.container.refresh_from_db()
+        self.assertTrue(self.container.is_monitored)
+
+    def test_monitoring_status_requires_a_boolean(self):
+        self.authenticate_as(Membership.Role.ADMIN)
+
+        for value in ("false", 1, None):
+            with self.subTest(value=value):
+                response = self.client.patch(
+                    self.url,
+                    {"is_monitored": value},
+                    format="json",
+                )
+                self.assertEqual(response.status_code, 400)
+
+    def test_container_list_includes_disabled_containers(self):
+        self.authenticate_as(Membership.Role.OWNER)
+        self.container.is_monitored = False
+        self.container.save(update_fields=["is_monitored"])
+
+        response = self.client.get("/api/v1/containers/")
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(len(response.data["containers"]), 1)
+        self.assertFalse(response.data["containers"][0]["is_monitored"])
+
+
 class ApplicationAPIKeyTests(TestCase):
     def setUp(self):
         self.organization = Organization.objects.create(
@@ -318,6 +438,74 @@ class ContainerDiscoveryTests(TestCase):
         self.assertEqual(container.health_status, "healthy")
         self.assertEqual(container.cpu_percent, 30)
         self.assertEqual(container.memory_percent, 50)
+        self.assertTrue(container.is_monitored)
+
+    def test_discovery_preserves_disabled_monitoring_preference(self):
+        self.discover()
+        container = DiscoveredContainer.objects.get()
+        container.is_monitored = False
+        container.save(update_fields=["is_monitored"])
+
+        response = self.discover()
+
+        self.assertEqual(response.status_code, 200)
+        container.refresh_from_db()
+        self.assertFalse(container.is_monitored)
+
+    def test_reenabled_container_is_monitored_on_next_discovery(self):
+        payload = {
+            **self.payload,
+            "containers": [
+                {
+                    **self.payload["containers"][0],
+                    "cpu_percent": 90,
+                }
+            ],
+        }
+
+        container = DiscoveredContainer.objects.create(
+            application=self.application,
+            service=Service.objects.create(
+                application=self.application,
+                name="api",
+                environment="production",
+            ),
+            container_id="container-1",
+            name="api-1",
+            image="api:latest",
+            status="running",
+            is_monitored=False,
+        )
+
+        self.discover(payload)
+        self.assertFalse(
+            Incident.objects.filter(service=container.service).exists()
+        )
+
+        container.is_monitored = True
+        container.save(update_fields=["is_monitored"])
+
+        response = self.discover(payload)
+
+        self.assertEqual(response.status_code, 200)
+        self.assertTrue(
+            Incident.objects.filter(
+                service=container.service,
+                title__startswith="High CPU usage",
+            ).exists()
+        )
+
+    def test_discovery_does_not_reactivate_disabled_service(self):
+        self.discover()
+        service = Service.objects.get()
+        service.is_active = False
+        service.save(update_fields=["is_active"])
+
+        response = self.discover()
+
+        self.assertEqual(response.status_code, 200)
+        service.refresh_from_db()
+        self.assertFalse(service.is_active)
 
     def test_invalid_api_key_is_rejected(self):
         self.client.credentials(

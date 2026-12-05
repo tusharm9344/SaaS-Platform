@@ -12,6 +12,7 @@ import ProtectedRoute from './components/ProtectedRoute'
 
 import Login from './pages/Login'
 import Register from './pages/Register'
+import CreateOrganization from './pages/CreateOrganization'
 
 import Dashboard from './pages/Dashboard'
 import Applications from './pages/Applications'
@@ -53,6 +54,13 @@ function App() {
         <Routes>
           <Route path="/login" element={<Login />} />
           <Route path="/register" element={<Register />} />
+
+          <Route element={<ProtectedRoute requireOrganization={false} />}>
+            <Route
+              path="/create-organization"
+              element={<CreateOrganization />}
+            />
+          </Route>
 
           <Route element={<ProtectedRoute />}>
             <Route path="/" element={<Dashboard />} />

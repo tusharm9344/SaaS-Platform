@@ -1,8 +1,8 @@
 import { Navigate, Outlet } from 'react-router-dom'
 import { useAuth } from '../context/AuthContext'
 
-function ProtectedRoute() {
-  const { loading } = useAuth()
+function ProtectedRoute({ requireOrganization = true }) {
+  const { loading, organization } = useAuth()
 
   if (loading) {
     return (
@@ -12,9 +12,19 @@ function ProtectedRoute() {
     )
   }
 
-  return localStorage.getItem('access_token')
-    ? <Outlet />
-    : <Navigate to="/login" replace />
+  if (!localStorage.getItem('access_token')) {
+    return <Navigate to="/login" replace />
+  }
+
+  if (requireOrganization && !organization) {
+    return <Navigate to="/create-organization" replace />
+  }
+
+  if (!requireOrganization && organization) {
+    return <Navigate to="/" replace />
+  }
+
+  return <Outlet />
 }
 
 export default ProtectedRoute
