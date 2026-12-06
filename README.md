@@ -1,673 +1,679 @@
-[README_Runtime_RCA_Final .md](https://github.com/user-attachments/files/35879973/README_Runtime_RCA_Final.1.md)
-# Runtime RCA
+# RuntimeRCA
 
-**Application error monitoring, Docker container discovery, and AI-assisted incident investigation.**
+**Application Error Monitoring, Container Observability & AI-Assisted Incident Investigation**
 
-Runtime RCA is a monitoring platform that captures Python application errors through a Python SDK, groups related events into incidents, discovers Docker containers, detects basic infrastructure anomalies, and generates investigation reports using available application events, Prometheus metrics, Loki logs, rule-based analysis, and an optional LLM provider.
+RuntimeRCA is a self-hosted monitoring and incident investigation platform that helps developers monitor application errors, discover Docker containers, observe infrastructure health, and investigate incidents using application events, logs, metrics, and AI-assisted analysis.
 
-## Features
-
-- **Python error monitoring:** Capture exceptions and custom error messages through the Runtime RCA SDK.
-- **Exception hooks:** Capture uncaught exceptions from the main Python thread and ordinary background threads.
-- **Event ingestion:** Authenticate application events using application API keys, validate payloads, redact selected sensitive patterns, and handle duplicate event IDs.
-- **Incident grouping:** Group similar errors using fingerprints and track repeated occurrences.
-- **Docker discovery:** Inventory containers visible to the Docker Engine through a separate discovery agent.
-- **Infrastructure anomaly detection:** Detect high CPU usage, high memory usage, unhealthy containers, and stopped/exited containers.
-- **Asynchronous investigations:** Use Celery and Redis to run application-error investigations outside the request cycle.
-- **Observability evidence:** Query Prometheus metrics and Loki logs as investigation inputs.
-- **AI-assisted analysis:** Generate summaries, likely-cause hypotheses, and recommended actions using a configured LLM provider, with rule-based fallback analysis.
-- **Dashboard:** Manage applications and review services, containers, incidents, investigation details, and settings.
-- **Authentication and workspaces:** Email/password registration, Google authentication, membership-scoped data, and automatic creation of a personal workspace.
-
-> Investigation reports present evidence-based hypotheses and recommendations. They do not guarantee a confirmed root cause and do not automatically modify or remediate application code.
-
-## Architecture
-
-### Application error investigation
-
-```text
-Python Application
-       |
-       v
-Runtime RCA Python SDK
-       |
-       |  X-API-Key
-       v
-Django REST API
-       |
-       v
-Event Validation / Redaction
-       |
-       v
-Event Storage + Fingerprinting
-       |
-       v
-Incident Grouping
-       |
-       v
-Celery Task  <------>  Redis
-       |
-       v
-Investigation Worker
-       |
-       +------> Prometheus / cAdvisor metrics
-       |
-       +------> Loki logs (collected by Grafana Alloy)
-       |
-       +------> Rule-based analysis
-       |
-       +------> Optional LLM through LiteLLM
-       |
-       v
-Investigation Report
-       |
-       v
-React Dashboard
-```
-
-### Docker discovery and anomaly detection
-
-```text
-Docker Engine
-     |
-     v
-Runtime RCA Discovery Agent
-     |
-     v
-Container Discovery API
-     |
-     v
-Container / Service Inventory
-     |
-     v
-CPU, Memory, Health and State Checks
-     |
-     v
-Infrastructure Incident
-```
-
-The Docker discovery and anomaly-detection path creates infrastructure incidents. **Automatic Celery investigation is currently connected to SDK-ingested application errors; infrastructure anomaly incidents are not yet automatically enqueued for investigation.**
-
-### Observability pipeline
-
-```text
-Docker Engine -----> cAdvisor -----> Prometheus
-      |
-      +------------> Grafana Alloy -----> Loki
-
-Prometheus + Loki -----> Investigation Service
-Grafana ----------------> Observability UI
-```
-
-Prometheus and Loki are investigation evidence sources. Successful correlation depends on container identity and time-range mapping in the running environment.
-
-## Technology stack
-
-| Layer | Technologies |
-|---|---|
-| Frontend | React 19, Vite, Axios, Nginx |
-| Backend | Python 3.12, Django 5.2, Django REST Framework |
-| Database | PostgreSQL 17; SQLite fallback for local development |
-| Background processing | Celery, Redis |
-| SDK | Python |
-| Container discovery | Docker SDK for Python |
-| Metrics | Prometheus, cAdvisor |
-| Logs | Grafana Alloy, Loki |
-| Visualisation | Grafana |
-| AI integration | LiteLLM with configurable provider/model |
-| Local orchestration | Docker Compose |
-
-The backend is a **Django modular monolith**.
-
-## Repository structure
-
-```text
-.
-├── accounts/                    # User authentication
-├── applications/                # Applications, API keys, services, containers
-├── config/                      # Django settings, URLs, Celery configuration
-├── incidents/                   # Incident management and anomaly detection
-├── ingestion/                   # Application event ingestion
-├── investigations/              # Investigation tasks, services and clients
-├── organizations/                # Workspaces, memberships and AI provider settings
-├── frontend/                    # React + Vite dashboard and Nginx configuration
-├── sdk/
-│   └── python/
-│       ├── runtime_rca/         # Python SDK and Docker discovery agent
-│       ├── tests/               # SDK tests
-│       └── README.md            # SDK-specific usage
-├── observability/
-│   ├── alloy/config.alloy
-│   ├── loki/loki-config.yaml
-│   └── prometheus/prometheus.yml
-├── Dockerfile
-├── docker-compose.yml
-├── requirements.txt
-└── manage.py
-```
-
-## Prerequisites
-
-For the complete local stack:
-
-- Git
-- Docker Desktop or Docker Engine
-- Docker Compose v2
-- Sufficient disk space for application and observability images/data
-
-For local SDK or discovery-agent development:
-
-- Python 3.10 or later
-- Access to a running Runtime RCA API
-- Docker Engine access for the discovery agent
-
-For frontend development outside Docker:
-
-- Node.js compatible with the Vite version in `frontend/package.json`
-- npm
+Instead of manually searching through logs and metrics whenever an application fails, RuntimeRCA brings relevant information together in one dashboard.
 
 ---
 
-## Quick start: run the full platform
+## Screenshots
 
-### 1. Clone the repository
+### Dashboard
 
-```bash
-git clone <YOUR_REPOSITORY_URL>
-cd <YOUR_REPOSITORY_DIRECTORY>
+An overview of application incidents and infrastructure health.
+
+![RuntimeRCA Dashboard](docs/screenshots/dashboard.png)
+
+### Applications
+
+Register and manage applications connected to RuntimeRCA.
+
+![Applications](docs/screenshots/applications.png)
+
+### Services
+
+View discovered services, their associated applications, environments, and status.
+
+![Services](docs/screenshots/services.png)
+
+### Container Monitoring
+
+Discover Docker containers, inspect their status, and enable or disable anomaly monitoring.
+
+![Container Monitoring](docs/screenshots/containers.png)
+
+### Incident Management
+
+View, search, filter, and manage application and infrastructure incidents.
+
+![Incidents](docs/screenshots/incidents.png)
+
+### AI Provider Configuration
+
+Configure the AI provider and model used for incident investigation.
+
+![AI Configuration](docs/screenshots/settings-ai-configuration.png)
+
+### Global Incident Search
+
+Quickly search for incidents and services across the workspace.
+
+![Global Search](docs/screenshots/global-incident-search.png)
+
+### Workspace Navigation
+
+Navigate between the main monitoring and configuration sections.
+
+![Workspace Navigation](docs/screenshots/navigation-sidebar.png)
+
+---
+
+## Key Features
+
+### 1. Application Error Monitoring
+
+- Integrate Python applications using the RuntimeRCA SDK.
+- Capture application exceptions and custom error messages.
+- Send events to the RuntimeRCA ingestion API.
+- Group similar errors into incidents using fingerprints.
+- Track incident occurrences and status.
+
+### 2. Incident Investigation
+
+- Investigate application incidents.
+- Collect relevant application event information.
+- Retrieve supporting metrics and logs where available.
+- Generate investigation reports containing findings and hypotheses.
+- Use an optional configured AI provider for additional analysis.
+
+### 3. Docker Container Discovery
+
+- Discover containers through the Docker discovery agent.
+- Track container names, images, services, and statuses.
+- View CPU and memory utilization where metrics are available.
+- Enable or disable monitoring for individual containers.
+- Detect container-related anomalies.
+
+### 4. Infrastructure Observability
+
+RuntimeRCA integrates with:
+
+- **Prometheus** — metrics collection and querying.
+- **cAdvisor** — container resource metrics.
+- **Grafana Alloy** — log collection.
+- **Loki** — log storage and querying.
+- **Grafana** — observability dashboards.
+
+### 5. AI-Assisted Analysis
+
+- Configure an AI provider from workspace settings.
+- Select the provider and model.
+- Store provider API credentials encrypted.
+- Use the configured model during supported incident investigations.
+
+### 6. Workspace and Application Management
+
+- User authentication.
+- Google authentication support.
+- Organization and workspace management.
+- Application registration.
+- Application API key generation and revocation.
+- Service discovery and management.
+
+---
+
+## Architecture
+
+RuntimeRCA is implemented as a Django modular monolith with a React frontend and supporting background services.
+
+### High-Level Architecture
+
+```text
+                   ┌──────────────────────┐
+                   │      React UI        │
+                   │    React + Vite      │
+                   └──────────┬───────────┘
+                              │
+                              ▼
+                   ┌──────────────────────┐
+                   │     Django API       │
+                   │   Django REST API    │
+                   └──────────┬───────────┘
+                              │
+              ┌───────────────┼────────────────┐
+              │               │                │
+              ▼               ▼                ▼
+       ┌────────────┐  ┌─────────────┐  ┌──────────────┐
+       │ PostgreSQL │  │    Redis    │  │  Prometheus  │
+       │            │  │             │  │              │
+       └────────────┘  └──────┬──────┘  └──────────────┘
+                              │
+                              ▼
+                       ┌─────────────┐
+                       │   Celery    │
+                       │   Worker    │
+                       └─────────────┘
 ```
 
-### 2. Create the root environment file
+### Application Error Investigation Flow
 
-Create `.env` in the repository root:
+```text
+Python Application
+        │
+        ▼
+RuntimeRCA Python SDK
+        │
+        ▼
+Ingestion API
+        │
+        ▼
+Event Validation and Storage
+        │
+        ▼
+Incident Fingerprinting
+        │
+        ▼
+Incident Creation / Grouping
+        │
+        ▼
+Celery Investigation Task
+        │
+        ├──────────────► Application Events
+        │
+        ├──────────────► Prometheus Metrics
+        │
+        ├──────────────► Loki Logs
+        │
+        └──────────────► AI Provider (Optional)
+        │
+        ▼
+Investigation Report
+        │
+        ▼
+React Dashboard
+```
 
-```dotenv
-# Django
+### Docker Discovery Flow
+
+```text
+Docker Host
+     │
+     ▼
+RuntimeRCA Discovery Agent
+     │
+     ▼
+Container Discovery API
+     │
+     ▼
+Container Inventory
+     │
+     ▼
+Container Metrics and Status
+     │
+     ▼
+Anomaly Detection
+     │
+     ▼
+Infrastructure Incidents
+```
+
+### Observability Flow
+
+```text
+Docker Containers
+       │
+       ├──────────────► cAdvisor
+       │                    │
+       │                    ▼
+       │                Prometheus
+       │
+       └──────────────► Grafana Alloy
+                            │
+                            ▼
+                           Loki
+```
+
+---
+
+## Technology Stack
+
+| Component | Technology |
+|---|---|
+| Frontend | React 19, Vite |
+| Styling | CSS |
+| Backend | Python, Django 5.2 |
+| API | Django REST Framework |
+| Database | PostgreSQL 17 |
+| Background Tasks | Celery |
+| Message Broker | Redis |
+| Application SDK | Python |
+| Container Discovery | Docker SDK for Python |
+| Metrics | Prometheus |
+| Container Metrics | cAdvisor |
+| Log Collection | Grafana Alloy |
+| Log Storage | Loki |
+| Visualization | Grafana |
+| AI Integration | LiteLLM |
+| Reverse Proxy | Nginx |
+| Containerization | Docker |
+| Orchestration | Docker Compose |
+
+---
+
+## Project Structure
+
+```text
+RuntimeRCA/
+│
+├── backend/
+│   ├── accounts/
+│   ├── organizations/
+│   ├── applications/
+│   ├── ingestion/
+│   ├── incidents/
+│   ├── investigations/
+│   ├── services/
+│   ├── containers/
+│   ├── config/
+│   └── manage.py
+│
+├── frontend/
+│   ├── src/
+│   ├── public/
+│   ├── package.json
+│   └── vite.config.js
+│
+├── sdk/
+│   └── python/
+│
+├── monitoring/
+│   ├── prometheus/
+│   ├── loki/
+│   └── alloy/
+│
+├── docker-compose.yml
+├── .env.example
+├── README.md
+│
+└── docs/
+    └── screenshots/
+```
+
+*The structure above is a high-level overview; individual files and folders may vary.*
+
+---
+
+## Getting Started
+
+### Prerequisites
+
+Install the following:
+
+- Docker
+- Docker Compose
+- Git
+
+For local SDK development:
+
+- Python 3.12+
+
+### 1. Clone the Repository
+
+```bash
+git clone <YOUR_GITHUB_REPOSITORY_URL>
+cd RuntimeRCA
+```
+
+### 2. Configure Environment Variables
+
+Create your environment file:
+
+```bash
+cp .env.example .env
+```
+
+Open `.env` and configure the required values.
+
+Example configuration:
+
+```env
 DEBUG=True
-DJANGO_SECRET_KEY=replace-with-a-long-random-secret
+SECRET_KEY=replace-with-a-secure-secret
+
+DATABASE_URL=postgresql://postgres:postgres@postgres:5432/runtimerca
+
+REDIS_URL=redis://redis:6379/0
+
 ALLOWED_HOSTS=localhost,127.0.0.1
-SECURE_SSL_REDIRECT=false
-CORS_ALLOWED_ORIGINS=
-
-# PostgreSQL
-DB_NAME=runtime_rca
-DB_USER=runtime_rca
-DB_PASSWORD=replace-with-a-local-database-password
-
-# Grafana
-GF_SECURITY_ADMIN_USER=admin
-GF_SECURITY_ADMIN_PASSWORD=replace-with-a-local-grafana-password
-
-# Optional Google OAuth
-GOOGLE_CLIENT_ID=
-
-# Observability service URLs (Docker Compose network)
-PROMETHEUS_URL=http://prometheus:9090
-LOKI_URL=http://loki:3100
-
-# Required when encrypting/storing AI provider credentials
-# Generate a Fernet-compatible key; keep it secret.
-RUNTIMERCA_ENCRYPTION_KEY=
 ```
 
-Generate a Django secret key:
+Use the actual variable names and defaults from `.env.example` when configuring your environment.
 
-```bash
-python -c "import secrets; print(secrets.token_urlsafe(50))"
-```
-
-Generate an encryption key for provider credentials:
-
-```bash
-python -c "from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())"
-```
-
-If the `cryptography` package is not installed in your local Python environment, generate the key inside the backend container after the image is built, or install `cryptography` in a temporary environment. Do not reuse the Django secret as the encryption key.
-
-**Environment notes**
-
-- Compose requires `DB_NAME`, `DB_USER`, `DB_PASSWORD`, `DJANGO_SECRET_KEY`, `ALLOWED_HOSTS`, `GF_SECURITY_ADMIN_USER`, and `GF_SECURITY_ADMIN_PASSWORD`.
-- Compose configures `DB_HOST`, `DB_PORT`, `CELERY_BROKER_URL`, and `CELERY_RESULT_BACKEND` for the backend and worker.
-- Inside Compose, use `prometheus` and `loki` as hostnames, not `localhost`.
-- `RUNTIMERCA_ENCRYPTION_KEY` is needed for encrypted AI provider credentials.
-- Google sign-in requires a valid OAuth client ID.
-- Never commit the real `.env` file.
-
-### 3. Build and start all services
+### 3. Start the Platform
 
 ```bash
 docker compose up --build -d
 ```
 
-### 4. Apply database migrations
+Check running services:
+
+```bash
+docker compose ps
+```
+
+View logs:
+
+```bash
+docker compose logs -f
+```
+
+### 4. Apply Database Migrations
 
 ```bash
 docker compose exec backend python manage.py migrate
 ```
 
-### 5. (Optional) Create a Django superuser
+### 5. Access the Application
 
-```bash
-docker compose exec backend python manage.py createsuperuser
+Open:
+
+```text
+http://localhost
 ```
 
-### 6. Check service health and logs
+The frontend is served through the configured Nginx service.
 
-```bash
-docker compose ps
-docker compose logs -f backend celery-worker
-```
-
-### 7. Open the applications
-
-| Service | URL |
-|---|---|
-| Runtime RCA dashboard and API proxy | http://localhost |
-| Grafana | http://localhost:3000 |
-
-Grafana is published on `127.0.0.1:3000` on the host. Sign in with the Grafana credentials configured in `.env`.
-
-### 8. Create an application and API key
-
-1. Open the Runtime RCA dashboard.
-2. Register an account or sign in.
-3. Open **Applications** and create an application.
-4. Generate an application API key.
-5. Copy and store the key securely. The raw key should be treated as a secret.
+The backend API is available through the configured API route.
 
 ---
 
-## Integrate the Python SDK
+## Integrating a Python Application
 
-The SDK is included in this repository and is installed locally in editable mode. It is not currently documented as a published PyPI package.
+RuntimeRCA provides a Python SDK to connect external Python applications.
 
 ### 1. Install the SDK
 
 From the repository root:
 
 ```bash
-python -m venv .venv
-source .venv/bin/activate
 pip install -e ./sdk/python
 ```
 
-On Windows PowerShell, activate the environment with:
+### 2. Register an Application
 
-```powershell
-.venv\Scripts\Activate.ps1
-```
+1. Create an account.
+2. Create or select a workspace.
+3. Open Applications.
+4. Register a new application.
+5. Generate an application API key.
 
-### 2. Set the application API key
+Keep the generated API key private.
 
-Use the key generated for your application:
-
-```bash
-export RCA_API_KEY="YOUR_APPLICATION_API_KEY"
-```
-
-PowerShell:
-
-```powershell
-$env:RCA_API_KEY="YOUR_APPLICATION_API_KEY"
-```
-
-### 3. Capture an exception
-
-When using the full Docker Compose stack from the host, the API is available through the frontend Nginx proxy at `http://localhost`:
+### 3. Initialize the SDK
 
 ```python
-import os
 from runtime_rca import RuntimeRCA
 
-rca = RuntimeRCA(
-    api_key=os.environ["RCA_API_KEY"],
+client = RuntimeRCA(
+    api_key="YOUR_APPLICATION_API_KEY",
     service_name="payment-service",
     environment="development",
-    base_url="http://localhost",
+    base_url="http://localhost:8000",
 )
+```
 
+Use the appropriate API base URL for your deployment.
+
+### 4. Capture Exceptions
+
+```python
 try:
     process_payment()
-except Exception as error:
-    rca.capture_exception(error)
-finally:
-    rca.flush(timeout=10)
-    rca.close()
+except Exception as exc:
+    client.capture_exception(exc)
+    raise
 ```
 
-### 4. Capture a custom message
+### 5. Capture Custom Messages
 
 ```python
-rca.capture_message(
-    "Payment gateway connection failed",
-    severity="error",
+client.capture_message(
+    "Payment processing failed",
+    level="error"
 )
 ```
 
-### 5. Capture uncaught exceptions
+### 6. Enable Automatic Exception Hooks
 
 ```python
-import os
-from runtime_rca import RuntimeRCA
-
-rca = RuntimeRCA(
-    api_key=os.environ["RCA_API_KEY"],
-    service_name="worker-service",
-    environment="production",
-    base_url="http://localhost",
-)
-
-rca.install_exception_hooks()
-
-def run_job():
-    raise RuntimeError("Background job failed")
-
-run_job()
+client.install_exception_hooks()
 ```
 
-The hooks capture uncaught exceptions from the main Python thread and ordinary Python background threads. Exceptions caught and handled by application code must be explicitly reported with `capture_exception()`.
+This enables the SDK's supported exception hooks for capturing uncaught exceptions.
 
-### SDK configuration
+### 7. Flush and Close
 
-| Parameter | Required | Default | Description |
-|---|---:|---|---|
-| `api_key` | Yes | — | Application API key |
-| `service_name` | Yes | — | Service identifier |
-| `environment` | No | `production` | Environment name |
-| `base_url` | No | `http://127.0.0.1:8000` | Runtime RCA API base URL |
-| `timeout` | No | `5` | HTTP request timeout in seconds |
-| `max_retries` | No | `3` | Maximum transport retries |
-| `max_queue_size` | No | `1000` | Maximum in-memory queue size |
-
-### SDK lifecycle methods
+Before shutting down the application:
 
 ```python
-rca.flush(timeout=10)              # Wait for queued events to be processed
-rca.close(timeout=10)              # Stop hooks/worker and close the client
-rca.uninstall_exception_hooks()    # Restore previous Python exception hooks
+client.flush()
+client.close()
 ```
 
-The SDK delivers events through an in-memory background queue. A successful capture call means the event was accepted into the local queue; it does not prove backend delivery. Pending events may be lost if the process exits before delivery completes.
-
-See [`sdk/python/README.md`](sdk/python/README.md) for the SDK-specific guide.
+**Important:** The SDK uses an in-memory event queue. Events waiting to be delivered may be lost if the process exits unexpectedly.
 
 ---
 
-## Run the Docker Discovery Agent
+## Docker Container Discovery
 
-The Docker discovery agent is a separate process from the application SDK. It requires access to the Docker Engine and an application API key.
+RuntimeRCA includes a separate discovery agent that communicates with the Docker daemon and reports container information to the backend.
 
-### 1. Install the SDK package and its dependencies
-
-From the repository root:
+### 1. Install the Required Dependency
 
 ```bash
-python -m venv .venv
-source .venv/bin/activate
-pip install -e ./sdk/python
+pip install "docker>=7.1.0"
 ```
 
-### 2. Configure the agent
+### 2. Configure the Agent
 
-Use the application API key generated in the Runtime RCA dashboard:
+Set the required environment variables:
 
 ```bash
 export RUNTIMERCA_API_KEY="YOUR_APPLICATION_API_KEY"
-export RUNTIMERCA_URL="http://localhost"
+export RUNTIMERCA_URL="http://localhost:8000"
 ```
 
-PowerShell:
+The agent needs access to the Docker daemon.
 
-```powershell
-$env:RUNTIMERCA_API_KEY="YOUR_APPLICATION_API_KEY"
-$env:RUNTIMERCA_URL="http://localhost"
-```
-
-### 3. Start discovery
-
-From the repository root:
+### 3. Start Discovery
 
 ```bash
 python -m runtime_rca.agent --interval 30 --environment development
 ```
 
-The agent runs continuously and submits a Docker inventory every 30 seconds. Stop it with `Ctrl+C`.
+The agent periodically discovers containers and submits inventory information to RuntimeRCA.
 
-The agent also supports:
-
-```bash
-python -m runtime_rca.agent --help
-```
-
-### Container service labels
-
-The agent derives a service name in this order:
-
-1. `runtime_rca.service`
-2. `com.docker.compose.service`
-3. Container name
-
-The environment is read from `runtime_rca.environment`; otherwise the agent's `--environment` value is used.
-
-Example Compose labels:
-
-```yaml
-services:
-  payments:
-    image: your-payments-image
-    labels:
-      runtime_rca.service: payments-api
-      runtime_rca.environment: development
-```
-
-The discovery agent inventories all containers visible through its Docker connection. It does not currently provide a complete user-configurable container selection mechanism.
+**Note:** The discovery agent is run separately; it is not automatically scheduled by the main Docker Compose stack.
 
 ---
 
-## Configure AI investigations
+## AI Provider Configuration
 
-AI analysis is optional. The investigation engine supports rule-based analysis when an AI provider is not configured or cannot be used.
+RuntimeRCA supports optional AI-assisted investigation through LiteLLM.
 
-To enable provider-backed analysis:
+To configure it:
 
-1. Set `RUNTIMERCA_ENCRYPTION_KEY` in the backend environment.
-2. Start or restart the backend after setting the key.
-3. Sign in to Runtime RCA.
-4. Open the workspace settings.
-5. Configure an available AI provider and model using the settings UI.
-6. Save the provider configuration and use the provider test action if available.
+1. Open Settings.
+2. Navigate to AI Provider Configuration.
+3. Enable AI investigations.
+4. Select a supported provider.
+5. Enter the provider API key.
+6. Specify the model name.
+7. Test the connection.
+8. Save the configuration.
 
-Provider credentials are sensitive. Do not commit them, paste them into source files, or include them in screenshots or logs.
+API credentials are encrypted before being stored.
 
-The generated report can include a summary, hypotheses, evidence/reasoning, and recommended actions. The report is an aid to debugging, not a guarantee that the underlying cause has been conclusively identified.
+AI-assisted investigation requires valid provider credentials and network access to the configured provider.
 
 ---
 
-## Useful Docker Compose commands
+## API Overview
 
-```bash
-# Start services
-docker compose up -d
+The backend exposes REST APIs for the platform's main workflows.
 
-# Rebuild images and start services
-docker compose up --build -d
+| Area | Functionality |
+|---|---|
+| Authentication | Registration, login, Google authentication, current user |
+| Organizations | Workspace creation and membership |
+| Applications | Application registration and management |
+| API Keys | Application key generation and revocation |
+| Ingestion | Application event ingestion |
+| Incidents | Incident listing, filtering and status management |
+| Investigations | Incident investigation and report retrieval |
+| Containers | Container discovery and inventory |
+| Monitoring | Enable or disable container monitoring |
+| Services | Discovered service management |
+| AI Configuration | AI provider and model configuration |
 
-# Stop services (keep named volumes/data)
-docker compose down
+For exact endpoint paths and request schemas, refer to the backend URL configuration and API views.
 
-# Stop services and delete named volumes/data
-# WARNING: this deletes PostgreSQL and observability data.
-docker compose down -v
+---
 
-# List service status
-docker compose ps
+## Testing
 
-# Follow all logs
-docker compose logs -f
-
-# Follow selected services
-docker compose logs -f backend celery-worker redis postgres
-
-# Follow observability services
-docker compose logs -f prometheus cadvisor loki alloy grafana
-
-# Run migrations
-docker compose exec backend python manage.py migrate
-
-# Open Django shell
-docker compose exec backend python manage.py shell
-
-# Run Django tests
-docker compose exec backend python manage.py test
-
-# Rebuild only the backend image
-docker compose build backend
-```
-
-## Run tests
-
-### Backend tests
-
-With the full stack running:
+### Backend Tests
 
 ```bash
 docker compose exec backend python manage.py test
 ```
 
-Or, with a local Python environment configured for the backend:
+### SDK Tests
 
-```bash
-python manage.py test
-```
+Run from the SDK directory using its configured test command.
 
-Run tests for individual apps:
-
-```bash
-python manage.py test ingestion
-python manage.py test incidents
-python manage.py test investigations
-python manage.py test applications
-```
-
-### Python SDK tests
-
-From the repository root:
+For example:
 
 ```bash
 cd sdk/python
-python -m unittest discover -s tests -v
+pytest
 ```
 
-### Frontend checks
+### Frontend Tests
+
+Run from the frontend directory:
 
 ```bash
 cd frontend
-npm ci
-npm run lint
+npm install
 npm run build
 ```
 
-For local frontend development:
+If a test script is configured:
 
 ```bash
-npm run dev
+npm test
 ```
-
-The Vite development server may require a suitable API proxy or backend URL configuration. The Docker Compose setup is the recommended integrated configuration because Nginx proxies `/api/` requests to Django.
 
 ---
 
-## Run the backend without Docker
+## Useful Docker Commands
 
-This mode is useful for backend development. It does not start Redis, Celery, Prometheus, Loki, cAdvisor, Alloy, or Grafana.
-
-### 1. Create and activate a virtual environment
+### Start Services
 
 ```bash
-python3.12 -m venv .venv
-source .venv/bin/activate
+docker compose up -d
 ```
 
-### 2. Install backend dependencies
+### Rebuild Services
 
 ```bash
-pip install -r requirements.txt
+docker compose up --build -d
 ```
 
-### 3. Configure Django
-
-Set a development secret and allowed hosts:
+### Stop Services
 
 ```bash
-export DEBUG=True
-export DJANGO_SECRET_KEY="replace-with-a-long-random-secret"
-export ALLOWED_HOSTS="localhost,127.0.0.1"
+docker compose down
 ```
 
-If `DB_NAME` is not configured, the project settings use SQLite for local development.
-
-### 4. Apply migrations and start Django
+### Stop and Remove Volumes
 
 ```bash
-python manage.py migrate
-python manage.py runserver
+docker compose down -v
 ```
 
-The development API is available at:
+**Warning:** Removing volumes deletes persisted database and service data.
 
-```text
-http://127.0.0.1:8000/
+### View Logs
+
+```bash
+docker compose logs -f backend
 ```
 
-For asynchronous investigations and observability evidence collection, start the supporting services and a Celery worker. The full Docker Compose setup is the recommended way to run the integrated platform.
+```bash
+docker compose logs -f frontend
+```
+
+```bash
+docker compose logs -f celery
+```
+
+### Restart a Service
+
+```bash
+docker compose restart backend
+```
 
 ---
 
-## API overview
+## Security Considerations
 
-The API is versioned under `/api/v1/`.
+- Application API keys should be treated as secrets.
+- Generated API keys should not be committed to source control.
+- AI provider credentials are encrypted before storage.
+- Use strong Django secret keys and database credentials.
+- Restrict Docker socket access.
+- Avoid exposing internal monitoring services publicly.
+- Configure HTTPS and production security settings before public deployment.
+- Configure appropriate access controls and request throttling before production use.
 
-| Endpoint | Purpose |
-|---|---|
-| `POST /api/v1/auth/register/` | Register a user |
-| `POST /api/v1/auth/login/` | Log in |
-| `POST /api/v1/auth/google/` | Google authentication |
-| `GET /api/v1/auth/me/` | Retrieve current user context |
-| `GET /api/v1/organizations/` | List organizations available to the user |
-| `GET, POST /api/v1/applications/` | List or create applications |
-| `POST /api/v1/applications/{application_id}/api-keys/` | Generate an application API key |
-| `POST /api/v1/events/` | Ingest an application event using `X-API-Key` |
-| `POST /api/v1/containers/discover/` | Submit Docker inventory using `X-API-Key` |
-| `GET /api/v1/incidents/` | List incidents |
-| `GET /api/v1/incidents/{incident_id}/` | Retrieve an incident |
-| `GET /api/v1/incidents/{incident_id}/investigations/` | Retrieve investigation records |
+---
 
-User-facing API endpoints use the configured user authentication. Application event ingestion and container discovery use the application's API key in the `X-API-Key` header. The SDK and discovery agent handle these headers.
+## Current Limitations
 
-For exact request and response schemas, refer to the corresponding Django serializers, views, and URL configuration.
+RuntimeRCA is a portfolio-level MVP and is not intended to be presented as a fully production-ready observability platform.
 
-## Current scope and limitations
+Current limitations include:
 
-- Automatic investigation scheduling is connected to application-error ingestion. Infrastructure anomaly incidents are not yet automatically scheduled for Celery investigation.
-- Container inventory and anomaly detection exist, but complete user-facing monitoring selection is not implemented. Container monitoring state is not consistently enforced by anomaly detection.
-- Discovery currently reactivates discovered services during inventory updates.
-- Users receive an automatically created personal workspace. Additional organization creation and complete global workspace switching are not implemented.
-- Organization selection is not consistently applied across all frontend requests and views.
-- Prometheus container-ID matching and Loki log correlation require end-to-end validation in the target Docker environment.
-- The frontend has a Loki timestamp conversion issue that should be corrected.
-- SDK event delivery uses an in-memory queue; it is not a durable queue.
-- The SDK is Python-only.
-- Kubernetes monitoring, distributed tracing, automatic code correction, and automatic remediation are not implemented.
+- Investigation reports provide evidence and hypotheses; they do not guarantee a definitive root cause.
+- AI-assisted analysis depends on external provider configuration and availability.
+- Automatic code correction and remediation are not implemented.
+- Infrastructure anomaly detection is separate from the application-error investigation workflow.
+- Infrastructure incidents are not automatically submitted to the same Celery investigation workflow as application-error incidents.
+- Container monitoring controls anomaly detection and investigation inclusion, not the collection of all underlying telemetry.
+- The SDK uses an in-memory queue rather than durable disk-backed delivery.
+- Prometheus and Loki correlation depends on available container identity and timestamp information.
+- Kubernetes monitoring and distributed tracing are not implemented.
 
-## Security
+---
 
-- Never commit `.env`, API keys, OAuth secrets, database passwords, or LLM provider credentials.
-- Use strong, unique secrets for Django, PostgreSQL, Grafana, and provider encryption.
-- Use `DEBUG=False`, HTTPS, restricted `ALLOWED_HOSTS`, and appropriate CORS settings outside local development.
-- The discovery agent requires Docker Engine access. Docker socket access can grant extensive control over the host; run it only in environments where that access is acceptable.
-- cAdvisor uses privileged host-level mounts in the supplied Compose configuration. Review these permissions before using the stack beyond a trusted development machine.
-- Rotate any credential that has accidentally been committed or shared.
+## Future Improvements
+
+Potential future enhancements include:
+
+- Kubernetes discovery and monitoring.
+- Durable SDK event delivery.
+- Improved cross-service correlation.
+- More advanced root-cause analysis.
+- Scheduled container discovery.
+- Role-based access control improvements.
+- Expanded end-to-end testing.
+- Alerting and notification integrations.
+- Automated remediation workflows.
+
+---
+
+## Author
+
+**Tushar Malik**
+
+B.Tech — Information Technology
+
+---
 
 ## License
 
-See [LICENSE](LICENSE) for license information.
+This project is available under the license specified in the repository.
