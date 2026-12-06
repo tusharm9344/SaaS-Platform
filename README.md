@@ -10,6 +10,20 @@ Instead of manually searching through logs and metrics whenever an application f
 
 ## Screenshots
 
+## Authentication & Onboarding
+
+### Login
+
+Sign in using Google authentication or email and password.
+
+![RuntimeRCA Login](docs/screenshots/login.png)
+
+### Organization Setup
+
+Create a workspace to start monitoring applications and infrastructure.
+
+![Create Organization](docs/screenshots/organization-setup.png)
+
 ### Dashboard
 
 An overview of application incidents and infrastructure health.
