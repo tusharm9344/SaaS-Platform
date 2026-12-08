@@ -1,22 +1,33 @@
 import os
 
+import pytest
+
 from runtime_rca import RuntimeRCA
 
-rca = RuntimeRCA(
-    api_key=os.environ["RCA_API_KEY"],
-    service_name="test-service",
-    environment="development",
-    base_url="http://localhost",
-)
 
-try:
-    raise ValueError("RuntimeRCA infrastructure correlation test 2026-11-29-133500")
+@pytest.mark.integration
+def test_live_sdk_captures_and_flushes_exception():
+    api_key = os.getenv("RCA_API_KEY", "").strip()
+    base_url = os.getenv("RUNTIMERCA_URL", "").strip()
 
-except Exception as error:
-    result = rca.capture_exception(error)
-    print("Event queued:", result)
+    if not api_key or not base_url:
+        pytest.skip(
+            "Set RCA_API_KEY and RUNTIMERCA_URL to run this integration test."
+        )
 
-print("Flushing events...")
-print("Delivered:", rca.flush(timeout=10))
+    rca = RuntimeRCA(
+        api_key=api_key,
+        service_name="test-service",
+        environment="development",
+        base_url=base_url,
+    )
 
-rca.close()
+    try:
+        try:
+            raise ValueError("RuntimeRCA SDK integration test")
+        except ValueError as error:
+            assert rca.capture_exception(error)
+
+        assert rca.flush(timeout=10)
+    finally:
+        rca.close()

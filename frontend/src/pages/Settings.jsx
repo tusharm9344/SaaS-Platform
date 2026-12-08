@@ -578,48 +578,6 @@ function Settings() {
                 </div>
               </section>
 
-              {/* Account information */}
-
-              <section className="settings-panel">
-                <div className="panel-header">
-                  <div className="flex items-center gap-3">
-                    <div className="p-2 rounded-lg bg-green-50 text-green-600">
-                      <ShieldCheck size={19} />
-                    </div>
-
-                    <div>
-                      <h2 className="font-semibold text-gray-900">
-                        Security & Access
-                      </h2>
-
-                      <p className="text-sm text-gray-500 mt-1">
-                        Information about your workspace permissions.
-                      </p>
-                    </div>
-                  </div>
-                </div>
-
-                <div className="panel-content">
-                  <div className="flex items-start gap-3">
-                    <ShieldCheck
-                      size={20}
-                      className="text-green-600 mt-0.5"
-                    />
-
-                    <div>
-                      <p className="text-sm font-medium text-gray-900">
-                        Organization-scoped access
-                      </p>
-
-                      <p className="text-sm text-gray-500 mt-1">
-                        RuntimeRCA restricts workspace data and AI provider
-                        configuration according to your organization membership
-                        and permissions.
-                      </p>
-                    </div>
-                  </div>
-                </div>
-              </section>
             </div>
           )}
         </div>

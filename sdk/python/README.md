@@ -162,10 +162,19 @@ Restores the previously registered Python exception hooks.
 
 ## Running Tests
 
-From the SDK directory:
+From `sdk/python`, install the SDK test extra and run the unit tests:
 
 ```bash
-python -m unittest discover -s tests -v
+python -m pip install -e ".[test]"
+python -m pytest tests/ -v
+```
+
+The live integration test is opt-in and requires a running RuntimeRCA backend:
+
+```bash
+RCA_API_KEY="your-api-key" \
+RUNTIMERCA_URL="http://127.0.0.1:8000" \
+python -m pytest -m integration -v
 ```
 
 ## Architecture
